@@ -1,0 +1,20 @@
+[
+  { "key": "chrome", "name": "Google Chrome", "engine": "chromium", "at": "local", "dir": "Google/Chrome/User Data", "exe": "\\\\Google\\\\Chrome\\\\Application\\\\chrome\\.exe$" },
+  { "key": "chrome-beta", "name": "Google Chrome Beta", "engine": "chromium", "at": "local", "dir": "Google/Chrome Beta/User Data", "exe": "\\\\Google\\\\Chrome Beta\\\\" },
+  { "key": "chrome-dev", "name": "Google Chrome Dev", "engine": "chromium", "at": "local", "dir": "Google/Chrome Dev/User Data", "exe": "\\\\Google\\\\Chrome Dev\\\\" },
+  { "key": "chrome-canary", "name": "Google Chrome Canary", "engine": "chromium", "at": "local", "dir": "Google/Chrome SxS/User Data", "exe": "\\\\Google\\\\Chrome SxS\\\\" },
+  { "key": "chromium", "name": "Chromium", "engine": "chromium", "at": "local", "dir": "Chromium/User Data", "exe": "\\\\Chromium\\\\" },
+  { "key": "edge", "name": "Microsoft Edge", "engine": "chromium", "at": "local", "dir": "Microsoft/Edge/User Data", "exe": "\\\\Microsoft\\\\Edge\\\\" },
+  { "key": "edge-beta", "name": "Microsoft Edge Beta", "engine": "chromium", "at": "local", "dir": "Microsoft/Edge Beta/User Data", "exe": "\\\\Microsoft\\\\Edge Beta\\\\" },
+  { "key": "edge-dev", "name": "Microsoft Edge Dev", "engine": "chromium", "at": "local", "dir": "Microsoft/Edge Dev/User Data", "exe": "\\\\Microsoft\\\\Edge Dev\\\\" },
+  { "key": "edge-canary", "name": "Microsoft Edge Canary", "engine": "chromium", "at": "local", "dir": "Microsoft/Edge SxS/User Data", "exe": "\\\\Microsoft\\\\Edge SxS\\\\" },
+  { "key": "brave", "name": "Brave", "engine": "chromium", "at": "local", "dir": "BraveSoftware/Brave-Browser/User Data", "exe": "\\\\Brave-Browser\\\\" },
+  { "key": "vivaldi", "name": "Vivaldi", "engine": "chromium", "at": "local", "dir": "Vivaldi/User Data", "exe": "\\\\vivaldi\\.exe$" },
+  { "key": "opera", "name": "Opera", "engine": "chromium", "at": "roaming", "dir": "Opera Software/Opera Stable", "exe": "\\\\Opera\\\\" },
+  { "key": "opera-gx", "name": "Opera GX", "engine": "chromium", "at": "roaming", "dir": "Opera Software/Opera GX Stable", "exe": "\\\\Opera GX\\\\" },
+  { "key": "firefox", "name": "Mozilla Firefox", "engine": "firefox", "at": "roaming", "dir": "Mozilla/Firefox", "exe": "\\\\Mozilla Firefox\\\\|Mozilla\\.Firefox", "store": "Mozilla.Firefox_" },
+  { "key": "librewolf", "name": "LibreWolf", "engine": "firefox", "at": "roaming", "dir": "librewolf", "exe": "\\\\LibreWolf\\\\" },
+  { "key": "waterfox", "name": "Waterfox", "engine": "firefox", "at": "roaming", "dir": "Waterfox", "exe": "\\\\Waterfox\\\\" },
+  { "key": "zen", "name": "Zen", "engine": "firefox", "at": "roaming", "dir": "zen", "exe": "\\\\Zen Browser\\\\" },
+  { "key": "floorp", "name": "Floorp", "engine": "firefox", "at": "roaming", "dir": "Floorp", "exe": "\\\\Floorp\\\\" }
+]

@@ -1,0 +1,13 @@
+// Windows notifications. A click must also work after the app was closed, so the notification carries our own number.
+const { say, money } = require('./words');
+const CLSID = '{7B0F3E0B-5E0C-4C6B-9A53-1E7B5B0E6C41}'; // fixed: Windows uses it to start the app from an old notification
+const text = (s, max = 200) => String(s ?? '').replace(/[^\t\n\r\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu, '').slice(0, max).toWellFormed().replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
+const args = (action, change) => `type=action&amp;action=${action}${change ? `&amp;change=${change}` : ''}`;
+function about(lang, s) { if (s.kind === 'price') return say(lang, s.was ? 'change.price' : 'change.priceNow', { now: money(lang, s.amount, s.currency), was: money(lang, s.was, s.currency) }); if (s.kind === 'appears' || s.kind === 'gone') return say(lang, `change.${s.kind}`, { word: s.word }); if (s.kind === 'feed') return say(lang, 'change.feed', { n: s.n }); return [s.heading ? say(lang, 'change.heading') : '', s.plus ? say(lang, 'change.plus', { n: s.plus }) : '', s.minus ? say(lang, 'change.minus', { n: s.minus }) : ''].filter(Boolean).join(', '); }
+function toast(lang, n) {
+  const [title, body, open, see] = n.kind === 'one' ? [n.title, about(lang, n.summary), args(0, n.id), args(1, n.id)] : n.kind === 'many' ? [say(lang, 'notice.many', { n: n.n }), say(lang, 'notice.manyText'), args(2), null] : [n.title, n.text, args(3), null];
+  return `<toast launch="${open}"><visual><binding template="ToastGeneric"><text>${text(title, 100)}</text><text>${text(body)}</text></binding></visual>${see ? `<actions><action content="${text(say(lang, 'notice.see'))}" arguments="${see}" activationType="foreground"/></actions>` : ''}</toast>`;
+}
+/** What was clicked? Only our own small numbers are believed. */
+function clicked(raw) { const v = new URLSearchParams(String(raw ?? '')), a = v.get('action'), c = Number(v.get('change')), change = Number.isSafeInteger(c) && c > 0 ? c : null; return a === '0' && change ? { do: 'open', change } : a === '1' || a === '2' ? { do: 'updates', change } : a === '3' ? { do: 'browsers' } : { do: 'show' }; }
+module.exports = { CLSID, toast, clicked, about };

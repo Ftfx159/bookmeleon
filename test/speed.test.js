@@ -1,0 +1,10 @@
+const test = require('node:test'), assert = require('node:assert/strict'), { Db } = require('../src/engine/db'), { sync } = require('../src/engine/sync'), { search } = require('../src/engine/search');
+const W = 'market report travel health school recipe garden music python design finance weather history science football camera review guide news tools'.split(' ');
+const some = (n) => Array.from({ length: n }, (_, i) => ({ nativeId: 'n' + i, url: `https://${W[i % 20]}${i % 997}.example/${W[(i * 7) % 20]}/${i}`, title: `${W[i % 20]} ${W[(i * 3 + 1) % 20]} ${i}`, folder: ['Bar', W[i % 11]], position: i, addedAt: 1.6e12 + i * 1e6, tags: [], description: `${W[(i * 5) % 20]} ${W[(i * 11) % 20]} page` }));
+test('D1 50,000 bookmarks: first import, repeat sync and search', () => {
+  const db = new Db(':memory:'); db.run("INSERT INTO source(browser_key,browser_name,profile_key,method) VALUES ('x','x','x','file')"); let t = performance.now(); sync(db, 1, some(10000)); const first = performance.now() - t; const all = some(50000); sync(db, 1, all); t = performance.now(); sync(db, 1, all); const repeat = performance.now() - t;
+  const times = []; for (const q of ['m', 'ma', 'mar', 'market', 'market rep', 'ather', 'garden music', 'example', 'site:news5.example', 'zzzz', 'guide -news', '49999', 'folder:travel', 'python page', 'a b c']) for (let i = 0; i < 4; i++) { const s = performance.now(); search(db, q, { count: false }); times.push([performance.now() - s, q]); }
+  const c = performance.now(); search(db, 'example'); console.log(`broadest search with its total: ${performance.now() - c | 0} ms`); // the window shows results first, the total just after
+  times.sort((a, b) => a[0] - b[0]); const p95 = times[Math.floor(times.length * 0.95)]; console.log(`import 10,000: ${first | 0} ms; repeat 50,000: ${repeat | 0} ms; search p95 ${p95[0] | 0} ms ("${p95[1]}"), slowest ${times.at(-1)[0] | 0} ms ("${times.at(-1)[1]}")`);
+  assert.ok(first < 10000); assert.ok(p95[0] < 100, 'search is fast enough');
+});

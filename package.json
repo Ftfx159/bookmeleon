@@ -1,0 +1,80 @@
+{
+  "name": "bookmark-saver",
+  "productName": "Bookmark Saver",
+  "version": "0.2.0",
+  "description": "All your browser bookmarks in one place, kept up to date, on your own PC",
+  "author": "FTFX Tech Solutions (OPC) Private Limited",
+  "license": "MIT",
+  "private": true,
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "types": "tsc -p .",
+    "proof": "electron tools/proof.js",
+    "e2e:flow": "electron tools/e2e.js flow",
+    "e2e:look": "electron tools/e2e.js look",
+    "predist": "node tools/build-bridge.js",
+    "dist": "electron-builder --win nsis --publish never"
+  },
+  "dependencies": {
+    "parse5": "^8.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "electron": "^45.8.3",
+    "typescript": "^7.1.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.ftfxtechsolutions.bookmarksaver",
+    "files": [
+      "src/**/*",
+      "build/icon.ico",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "connector",
+        "to": "connector"
+      },
+      {
+        "from": "build/bridge.exe",
+        "to": "bridge/bookmark-saver-bridge.exe"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Bookmark-Saver-Setup-${version}.${ext}",
+      "deleteAppDataOnUninstall": false,
+      "include": "build/installer.nsh"
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "grantFileProtocolExtraPrivileges": false
+    },
+    "directories": {
+      "output": "dist"
+    },
+    "publish": null
+  },
+  "overrides": {
+    "tar": "^8.2.3",
+    "minimatch@^9.0.3": "^11.0.31",
+    "minimatch@^10.2.5": "^11.0.31",
+    "app-builder-lib": {
+      "semver": "^7.8.6"
+    }
+  }
+}
