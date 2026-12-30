@@ -1,5 +1,5 @@
 // When are two links the same? Careful on purpose: only differences that can never matter are ignored.
-const MAX = 65536;
+const { createHash } = require('node:crypto'), MAX = 65536;
 function link(raw) {
   const url = String(raw ?? '').trim();
   if (!url || url.length > MAX) return null;
@@ -15,4 +15,6 @@ function looseKey(raw) {
   for (const k of [...u.searchParams.keys()]) if (/^(utm_\w+|fbclid|gclid|mc_cid|mc_eid|igshid)$/i.test(k)) u.searchParams.delete(k);
   return u.hostname.replace(/^www\./, '') + (u.port ? ':' + u.port : '') + u.pathname.replace(/\/+$/, '') + u.search + u.hash;
 }
-module.exports = { link, looseKey };
+/** Stands for a link where the link itself must not be written down */
+const hash = (key) => createHash('sha256').update('bookmark-saver:' + key).digest('hex').slice(0, 40);
+module.exports = { link, looseKey, hash };

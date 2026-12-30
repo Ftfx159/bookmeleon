@@ -11,7 +11,7 @@ function reindex(db, id) {
   const b = db.get(`SELECT ${TITLE} AS title, ${DESC} AS descr, b.host, b.url, b.notes FROM bookmark b WHERE b.id=?`, id); if (!b) return;
   const tags = db.all('SELECT t.name FROM bookmark_tag x JOIN tag t ON t.id=x.tag_id WHERE x.bookmark_id=?', id).map((t) => t.name).join(' ');
   const folders = [...new Set(db.all('SELECT DISTINCT folder_path f FROM placement WHERE bookmark_id=?', id).flatMap((p) => JSON.parse(p.f)))].join(' ');
-  const url = b.url.slice(0, 2000), notes = b.notes || '';
+  const marks = db.all('SELECT quote, comment FROM note WHERE bookmark_id=?', id).flatMap((n) => [n.quote, n.comment]), url = b.url.slice(0, 2000), notes = [b.notes, ...marks].filter(Boolean).join('\n');
   db.run('INSERT INTO fts_words(rowid,title,host,url,descr,notes,tags,folders) VALUES (?,?,?,?,?,?,?,?)', id, b.title, b.host || '', url, b.descr, notes, tags, folders);
   db.run('INSERT INTO fts_parts(rowid,title,url,descr,notes,tags,folders) VALUES (?,?,?,?,?,?,?)', id, b.title, url, b.descr, notes, tags, folders);
 }
@@ -86,7 +86,7 @@ function merge(db, keep, others, now = Date.now()) {
       notes.push(o.notes); if (o.favourite) db.run('UPDATE bookmark SET favourite=1 WHERE id=?', keep);
       db.run('INSERT OR IGNORE INTO bookmark_tag SELECT ?, tag_id FROM bookmark_tag WHERE bookmark_id=?', keep, id);
       db.run('INSERT OR IGNORE INTO collection_item SELECT collection_id, ?, position FROM collection_item WHERE bookmark_id=?', keep, id);
-      trash(db, [id], now);
+      db.run('UPDATE note SET bookmark_id=? WHERE bookmark_id=?', keep, id); db.run('INSERT OR IGNORE INTO reminder SELECT ?, due_at, told_at FROM reminder WHERE bookmark_id=?', keep, id); db.run('DELETE FROM reminder WHERE bookmark_id=?', id); trash(db, [id], now);
     }
     db.run('UPDATE bookmark SET notes=? WHERE id=?', [...new Set(notes.filter(Boolean))].join('\n\n') || null, keep); reindex(db, keep);
   });

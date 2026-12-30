@@ -84,17 +84,22 @@ Give this whole file to a developer or an AI coding tool. It is the full brief.
 | Website icons | Only from the website itself, and can be switched off |
 | Also | Cards view, open up to 20 at once, export as a shareable page |
 
+### Added in 0.3.0 (owner's request, 30 December 2026)
+
+- **Page history:** at most one version a day, 30 per page, and only when three or more words or the heading changed. Comparison by paragraph. `src/engine/pages.js`.
+- **Highlights and notes:** stored as the quoted words with a place hint, found again after the page changes. Searchable, and part of the JSON export. `src/engine/notes.js`.
+- **Reminders:** told once, wait for quiet hours, shown even when change notifications are off. More than three at once become one message.
+- **Private collection:** scrypt (N = 2^17) and AES-256-GCM, each entry bound to its own ID. Moving a bookmark in rewrites the database files so that nothing readable stays in them. A hash of the link stops the browser sync from bringing it back. Locks when the window closes, when Windows locks or sleeps, and after 1 to 60 minutes. `src/engine/vault.js`.
+- **Sync through a folder:** each PC writes only its own `bookmark-saver-<id>.sync` (gzipped JSON) and reads the others. For each part of a bookmark the latest change wins. Deleting for good on one PC moves the bookmark to Trash on the other. Private bookmarks are never included. Not encrypted, and the app says so. `src/engine/pair.js`.
+
 ### Later (do not build now)
 
 - Writing changes back to browsers through the connector.
 - Connector for Firefox, for faster updates than file reading.
-- Full-text search inside saved pages, and offline page copies.
 - Watching pages built only by scripts.
-- Encrypted database and password-protected backups.
-- Sync between the user's own computers through a folder they choose.
+- Encryption of the whole database (0.3.0 encrypts only the private collection), and password-protected backups.
 - Shared team collections, central settings for IT departments.
 - More languages, including right-to-left ones. Version 1 layout MUST already use logical CSS properties so this needs no redesign.
-- Suggested tags. If ever added, it runs on the PC and is off by default.
 
 ---
 

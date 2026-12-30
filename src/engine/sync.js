@@ -1,5 +1,5 @@
 // Compares what a browser has now with what it had last time. One way only: browser to app.
-const { link } = require('./link'), lib = require('./library');
+const { link, hash } = require('./link'), lib = require('./library');
 const GUARD_COUNT = 20, GUARD_SHARE = 0.25, sec = (ms) => (ms ? Math.floor(ms / 1000) : 0);
 const snap = (db, bid) => db.get('SELECT id,url,url_key,host,title_browser,desc_browser,added_at,modified_at,modified_from,trashed_at FROM bookmark WHERE id=?', bid);
 
@@ -54,7 +54,9 @@ function sync(db, sourceId, items, { now = Date.now(), trigger = 'auto', partial
     }
 
     // 4. new ones, except those the user deleted here or undid
+    const secret = !partial && Boolean(db.get('SELECT 1 FROM hidden LIMIT 1')); // links in the private collection never come back by themselves
     for (const x of left) {
+      if (secret && db.get('SELECT 1 FROM hidden WHERE hash=?', hash(x.l.key))) continue;
       const ig = db.get('SELECT at, native_id FROM ignored WHERE source_id=? AND (native_id=? OR url_key=?) ORDER BY native_id=? DESC LIMIT 1', sourceId, x.nativeId, x.l.key, x.nativeId);
       if (ig && !partial && (ig.native_id === x.nativeId || !x.addedAt || x.addedAt <= ig.at)) continue;
       const old = db.get('SELECT id, trashed_at, title_browser, desc_browser, added_at FROM bookmark WHERE url_key=?', x.l.key); let bid;
@@ -101,7 +103,7 @@ function undo(db, runId, now = Date.now()) {
       const back = (b) => { if (b && db.get('SELECT 1 FROM bookmark WHERE id=?', b.id)) { db.run('UPDATE bookmark SET url=?,url_key=?,host=?,title_browser=?,desc_browser=?,added_at=?,modified_at=?,modified_from=?,trashed_at=? WHERE id=?', b.url, b.url_key, b.host, b.title_browser, b.desc_browser, b.added_at, b.modified_at, b.modified_from, b.trashed_at, b.id); touched.add(b.id); } };
       if (c.kind === 'added') {
         if (p) { if (run.trigger !== 'import') ignore(p, 'undone'); db.run('DELETE FROM placement WHERE id=?', p.id); lib.dropTags(db, after.bid, JSON.parse(p.tags)); }
-        const mine = db.get('SELECT 1 FROM bookmark b WHERE b.id=? AND (b.favourite=1 OR b.title_user IS NOT NULL OR b.desc_user IS NOT NULL OR EXISTS (SELECT 1 FROM placement WHERE bookmark_id=b.id) OR EXISTS (SELECT 1 FROM bookmark_tag WHERE bookmark_id=b.id) OR EXISTS (SELECT 1 FROM collection_item WHERE bookmark_id=b.id))', after.bid);
+        const mine = db.get('SELECT 1 FROM bookmark b WHERE b.id=? AND (b.favourite=1 OR b.title_user IS NOT NULL OR b.desc_user IS NOT NULL OR EXISTS (SELECT 1 FROM note WHERE bookmark_id=b.id) OR EXISTS (SELECT 1 FROM reminder WHERE bookmark_id=b.id) OR EXISTS (SELECT 1 FROM placement WHERE bookmark_id=b.id) OR EXISTS (SELECT 1 FROM bookmark_tag WHERE bookmark_id=b.id) OR EXISTS (SELECT 1 FROM collection_item WHERE bookmark_id=b.id))', after.bid);
         if (after.created && !mine) lib.purge(db, [after.bid], now); else if (before) back(before.book); else touched.add(after.bid);
       } else if (c.kind === 'changed') { // the browser's new values stay in "placement", so the next sync sees no difference
         if (p) db.run('UPDATE placement SET bookmark_id=? WHERE id=?', before.book.id, p.id);
