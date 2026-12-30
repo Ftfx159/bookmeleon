@@ -29,6 +29,8 @@ class Pair {
   device() { try { const id = JSON.parse(fs.readFileSync(this.own, 'utf8')).id; if (/^[0-9a-f-]{36}$/.test(id)) return id; } catch {} const id = crypto.randomUUID(); fs.writeFileSync(this.own, JSON.stringify({ id })); return id; }
   state() { return { dir: this.dir(), last: this.last || null, error: this.error, devices: [...this.devices.values()] }; }
   round(force = false) { if (!this.dir()) return Promise.resolve(false); return (this.running ||= this.#round(force).then(() => { this.error = null; this.last = this.now(); return true; }, (e) => { this.error = e.code === 'ENOENT' ? 'FOLDER' : 'FAILED'; this.changes = -1; return false; }).finally(() => { this.running = null; this.tell('pair', this.state()); })); }
+  /** Asked for by the user: a round that is already running may have missed the newest file */
+  async now1() { await this.running; return this.round(true); }
   async #round(force) {
     const dir = this.dir(), me = this.device(), count = () => this.db.get('SELECT total_changes() n').n; await fsp.access(dir);
     const others = await this.#others(dir, me, force), dirty = force || (count() !== this.changes && this.now() - this.scanned > 120000); if (!others.length && !dirty) return; // nothing new here or there
@@ -37,7 +39,7 @@ class Pair {
   }
   async #others(dir, me, force) {
     const out = [], seen = new Set(); for (const f of await fsp.readdir(dir)) { const id = NAME.exec(f)?.[1]; if (!id || id === me) continue; seen.add(id); const file = path.join(dir, f);
-      try { const s = await fsp.stat(file), sign = `${s.mtimeMs}|${s.size}`; if (!force && this.known.get(id) === sign) continue; if (!s.isFile() || s.size > BIG) throw new Error('too big'); const o = await read((await gunzip(await fsp.readFile(file), { maxOutputLength: BIGGER })).toString('utf8'), this.now()); this.devices.set(id, { name: o.name, at: o.at, bad: false }); out.push({ ...o, done: () => this.known.set(id, sign) }); } catch { this.devices.set(id, { name: this.devices.get(id)?.name || '', at: this.devices.get(id)?.at || null, bad: true }); } } // half copied by the cloud program: it is tried again
+      try { const s = await fsp.stat(file), sign = `${s.mtimeMs}|${s.size}`; if (!force && this.known.get(id) === sign) continue; if (!s.isFile() || s.size > BIG) throw new Error('too big'); const o = await read((await gunzip(await fsp.readFile(file), { maxOutputLength: BIGGER })).toString('utf8'), this.now()); out.push({ ...o, done: () => { this.known.set(id, sign); this.devices.set(id, { name: o.name, at: o.at, bad: false }); } }); } catch { this.devices.set(id, { name: this.devices.get(id)?.name || '', at: this.devices.get(id)?.at || null, bad: true }); } } // half copied by the cloud program: it is tried again
     for (const id of this.devices.keys()) if (!seen.has(id)) { this.devices.delete(id); this.known.delete(id); } return out;
   }
 
