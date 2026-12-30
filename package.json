@@ -9,7 +9,7 @@
   "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test",
+    "test": "node --test \"test/!(speed).test.js\" && node --test test/speed.test.js",
     "types": "tsc -p .",
     "proof": "electron tools/proof.js",
     "e2e:flow": "electron tools/e2e.js flow",
