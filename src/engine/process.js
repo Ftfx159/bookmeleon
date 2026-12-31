@@ -2,7 +2,7 @@
 const { Service } = require('./service'), { roots } = require('./paths'), at = /** @type {any} */ (process).parentPort, o = JSON.parse(process.argv[2]);
 let port = null, next = 0, idle, coming = null; const waiting = new Map(), REST = o.options.rest || 60000;
 /** The website process is started when it is needed and stopped when there is nothing left to ask. */
-const join = () => (coming ||= new Promise((yes) => { const t = setTimeout(() => arrived(null), 15000), arrived = (p) => { clearTimeout(t); coming = null; join.done = null; port = p; yes(p); }; join.done = arrived; at.postMessage({ event: 'need', data: {} }); }));
+const join = () => (coming ||= new Promise((yes) => { const t = setTimeout(() => arrived(null), 60000), arrived = (p) => { clearTimeout(t); coming = null; join.done = null; port = p; yes(p); }; join.done = arrived; at.postMessage({ event: 'need', data: {} }); }));
 /** @type {any} */ join.done = null;
 const lost = () => { for (const d of [...waiting.values()]) d({ error: 'NETWORK' }); port = null; };
 const rest = () => { clearTimeout(idle); idle = setTimeout(() => { if (port && !waiting.size) { port = null; at.postMessage({ event: 'idle', data: {} }); } }, REST); };
