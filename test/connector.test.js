@@ -6,7 +6,7 @@ const EXE = process.platform === 'win32' && require('../tools/build-bridge')(), 
 
 test('F3 the connector cannot change bookmarks or see websites', () => {
   assert.deepEqual([...man.permissions].sort(), ['alarms', 'bookmarks', 'nativeMessaging', 'storage']); for (const k of ['host_permissions', 'optional_permissions', 'optional_host_permissions', 'content_scripts', 'externally_connectable', 'web_accessible_resources']) assert.ok(!(k in man), k);
-  assert.deepEqual([...new Set([...src.matchAll(/chrome\.bookmarks\.(\w+)/g)].map((m) => m[1]))], ['getTree']); assert.equal([...src.matchAll(/chrome\.bookmarks\[/g)].length, 1); assert.ok(!/fetch|XMLHttp|WebSocket|eval|importScripts|https?:/.test(src)); assert.deepEqual(fs.readdirSync(dir).sort(), ['background.js', 'manifest.json']);
+  assert.deepEqual([...new Set([...src.matchAll(/chrome\.bookmarks\.(\w+)/g)].map((m) => m[1]))], ['getTree']); assert.equal([...src.matchAll(/chrome\.bookmarks\[/g)].length, 1); assert.ok(!/fetch|XMLHttp|WebSocket|eval|importScripts|https?:/.test(src)); assert.deepEqual(fs.readdirSync(dir).sort(), ['background.js', 'icon128.png', 'icon16.png', 'icon32.png', 'icon48.png', 'manifest.json']);
   const id = [...crypto.createHash('sha256').update(Buffer.from(man.key, 'base64')).digest('hex').slice(0, 32)].map((h) => String.fromCharCode(97 + parseInt(h, 16))).join(''); assert.deepEqual(IDS, [id]);
 });
 /** The real connector code in a pretend browser, talking to the real bridge program */

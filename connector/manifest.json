@@ -1,9 +1,15 @@
 {
   "manifest_version": 3,
   "name": "BookMeleon connector",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Sends your bookmarks to the BookMeleon app on this PC. It never changes them and never uses the internet.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt+bLHdegP1JMbEPMo53eSNI3poAJ9VvlwYYScRcnujmXGHMREzLRvJFVupLcK+lfaH1zSSpN2zMVEHsh4tLTFlVspU3iokgMmZLjn8JRBeckYZ0emWdN5AZUZWKjnWkqAjRjgqXxtNUGe+810UwOWozuKAfnv5R6s9lYQ61A+73GYuOsRWV16KVLkmOfGKLPxdohYu20DDBwGSJ98geEhMgyA/bwhwn0YPrI8BCj93kbWRkI3EBwGDkeqP7WiCJbkWfQ4r8g+b6KrAjsD6uY5FBV88Dv65wBFpl1pznHZSL2jn4IQIqS6qfBM1gzpwOhClVvw3Fnnbmy23002GVR5wIDAQAB",
+  "icons": {
+    "16": "icon16.png",
+    "32": "icon32.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
   "minimum_chrome_version": "116",
   "permissions": [
     "alarms",
