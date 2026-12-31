@@ -52,17 +52,16 @@ async function openChange(change) { const c = await call('linkOfChange', change)
 
 // ---------- the window
 const SECURE = { contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, webviewTag: false, spellcheck: false, preload: path.join(__dirname, 'preload.js') };
-function make(file, o) { const w = new BrowserWindow({ show: false, backgroundColor: nativeTheme.shouldUseDarkColors ? '#0b1120' : '#eef1f7', icon: path.join(__dirname, '..', '..', 'build', 'icon.ico'), title: NAME, ...o, webPreferences: { ...SECURE, additionalArguments: [`--names=${JSON.stringify([...METHODS, ...Object.keys(MINE)])}`], offscreen: QUIET && !AWAY } }); w.removeMenu(); w.loadURL(`app://ui/${file}`); return w; }
+function make(file, o) { const w = new BrowserWindow({ show: false, backgroundColor: '#f1f4fa', icon: path.join(__dirname, '..', '..', 'build', 'icon.ico'), title: NAME, ...o, webPreferences: { ...SECURE, additionalArguments: [`--names=${JSON.stringify([...METHODS, ...Object.keys(MINE)])}`], offscreen: QUIET && !AWAY } }); w.removeMenu(); w.loadURL(`app://ui/${file}`); return w; }
 /** The window's own title bar is part of the design; Windows still draws the three buttons */
-const bar = () => ({ color: nativeTheme.shouldUseDarkColors ? '#0b1120' : '#eef1f7', symbolColor: nativeTheme.shouldUseDarkColors ? '#e6ebf5' : '#131c2e', height: 56 });
-nativeTheme.on('updated', () => { if (win && !win.isDestroyed()) { win.setTitleBarOverlay(bar()); win.setBackgroundColor(bar().color); } });
+const BAR = { color: '#f1f4fa', symbolColor: '#101a30', height: 56 }; nativeTheme.themeSource = 'light';
 function show(view) {
   if (win && !win.isDestroyed()) { if (view) win.webContents.send('event', 'go', { view }); if (!QUIET) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } return; }
-  win = make(`index.html${view ? `#${view}` : ''}`, { ...(AWAY ? { x: -6000, y: -6000, skipTaskbar: true, focusable: false } : {}), width: 1240, height: 800, minWidth: 800, minHeight: 560, titleBarStyle: 'hidden', titleBarOverlay: bar() }); win.once('ready-to-show', () => { if (!QUIET) win.show(); else if (AWAY) win.showInactive(); }); win.on('closed', () => { win = null; call('vaultLock').catch(() => {}); if (!leaving && settings['app.tray'] === false) app.quit(); });
+  win = make(`index.html${view ? `#${view}` : ''}`, { ...(AWAY ? { x: -6000, y: -6000, skipTaskbar: true, focusable: false } : {}), width: 1240, height: 800, minWidth: 800, minHeight: 560, titleBarStyle: 'hidden', titleBarOverlay: BAR }); win.once('ready-to-show', () => { if (!QUIET) win.show(); else if (AWAY) win.showInactive(); }); win.on('closed', () => { win = null; call('vaultLock').catch(() => {}); if (!leaving && settings['app.tray'] === false) app.quit(); });
 }
 function showQuick() { if (quick && !quick.isDestroyed()) return quick.isVisible() ? quick.close() : quick.show(); quick = make('quick.html', { width: 640, height: 440, frame: false, resizable: false, skipTaskbar: true, alwaysOnTop: true }); quick.once('ready-to-show', () => { if (!QUIET) quick.show(); }); quick.on('blur', () => { if (!QUIET && quick && !quick.isDestroyed()) quick.close(); }); quick.on('closed', () => { quick = null; }); }
 function apply(keys) {
-  const has = (k) => !keys || keys.includes(k); if (has('ui.theme')) nativeTheme.themeSource = settings['ui.theme'] === 'auto' ? 'system' : settings['ui.theme'] || 'system'; if (QUIET) return;
+  const has = (k) => !keys || keys.includes(k); if (QUIET) return;
   if (has('ui.lang') || !tray) { tray ??= new Tray(path.join(__dirname, '..', '..', 'build', 'icon.ico')); tray.setToolTip(NAME); tray.removeAllListeners('click'); tray.on('click', () => show()); tray.setContextMenu(Menu.buildFromTemplate([{ label: word('tray.open'), click: () => show() }, { label: word('quick.title'), click: showQuick }, { type: 'separator' }, { label: word('tray.quit'), click: () => app.quit() }])); }
   if (has('key.quick')) { globalShortcut.unregisterAll(); if (settings['key.quick']) try { globalShortcut.register(settings['key.quick'], showQuick); } catch {} } if (LIVE && has('app.login') && (keys || settings['app.login'])) app.setLoginItemSettings({ name: NAME, openAtLogin: Boolean(settings['app.login']), args: ['--hidden'] });
 }

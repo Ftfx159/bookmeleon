@@ -34,7 +34,8 @@ async function chromium(name, key, exe, folder) {
 }
 async function firefox(name, exe) {
   const base = path.join(root, 'Roaming', 'Mozilla', 'Firefox'), dir = path.join(base, 'Profiles', 'real.default-release'); P.put(path.join(base, 'profiles.ini'), '[Profile0]\r\nName=default-release\r\nIsRelative=1\r\nPath=Profiles/real.default-release\r\n'); P.put(path.join(dir, 'user.js'), 'user_pref("marionette.port", 2828);user_pref("browser.shell.checkDefaultBrowser", false);user_pref("datareporting.policy.dataSubmissionEnabled", false);user_pref("app.update.enabled", false);');
-  start(exe, ['-no-remote', '-profile', dir, '-marionette', '-remote-allow-system-access', 'about:blank']); let c = null;
+  process.env.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS = '1'; start(exe, ['-no-remote', '-profile', dir, '-marionette', '-remote-allow-system-access', 'about:blank']); // lets the test add bookmarks inside its own throwaway Firefox
+  let c = null;
   await until(`${name}: ready`, () => new Promise((yes) => { const x = net.connect(2828, '127.0.0.1'); x.once('connect', () => { c = x; yes(true); }).once('error', () => yes(false)); }), 60); const open = new Map(); let buf = Buffer.alloc(0), n = 0; c.on('error', () => {});
   c.on('data', (d) => { buf = Buffer.concat([buf, d]); for (;;) { const i = buf.indexOf(':'); if (i < 0) return; const len = Number(buf.subarray(0, i)); if (buf.length < i + 1 + len) return; const m = JSON.parse(buf.toString('utf8', i + 1, i + 1 + len)); buf = buf.subarray(i + 1 + len); if (Array.isArray(m)) { const w = open.get(m[1]); open.delete(m[1]); m[2] ? w?.[1](new Error(`${name}: ${m[2].message}`)) : w?.[0](m[3]); } } });
   const ask = (cmd, o = {}) => new Promise((yes, no) => { const id = ++n, x = JSON.stringify([0, id, cmd, o]); open.set(id, [yes, no]); setTimeout(() => open.delete(id) && no(new Error(`${name}: no answer to ${cmd}`)), 30000); c.write(`${Buffer.byteLength(x)}:${x}`); });

@@ -1,4 +1,7 @@
 // Small helpers for every screen. Text always goes in as text, never as HTML.
+import { leave } from './motion.js';
+/** The bookmarks that are being dragged now */
+export const drag = { now: null };
 const NS = 'http://www.w3.org/2000/svg';
 export const h = (tag, props, ...kids) => {
   const e = document.createElement(tag);
@@ -35,12 +38,12 @@ export const busy = (fn) => async (ev) => { const b = ev.currentTarget; if (b.ge
 // ---------- messages and dialogs
 let gone = 0;
 export function say(text, action, fn) {
-  const box = document.getElementById('say'); clearTimeout(gone); box.replaceChildren(h('div', { class: 'say' }, h('span', null, text), action && h('button', { class: 'btn', onclick: () => { box.replaceChildren(); Promise.resolve(fn()).catch(oops); } }, action), h('button', { class: 'plain', 'aria-label': t('close'), onclick: () => box.replaceChildren() }, icon('x'))));
-  const wait = () => { gone = setTimeout(() => (box.matches(':hover') || box.contains(document.activeElement) ? wait() : box.replaceChildren()), action ? 10000 : 5000); }; wait();
+  const box = document.getElementById('say'); clearTimeout(gone); box.replaceChildren(h('div', { class: 'say' }, h('span', null, text), action && h('button', { class: 'btn', onclick: () => { box.replaceChildren(); Promise.resolve(fn()).catch(oops); } }, action), h('button', { class: 'plain', 'aria-label': t('close'), onclick: () => away() }, icon('x')))); const me = box.firstChild, away = () => leave(me, () => me.remove());
+  const wait = () => { gone = setTimeout(() => (box.matches(':hover') || box.contains(document.activeElement) ? wait() : away()), action ? 10000 : 5000); }; wait();
 }
 /** A dialog. "build" returns its content; closing gives back what was passed to "end". */
 export function dialog(title, build, { wide, kind } = {}) {
-  return new Promise((done) => { const back = document.activeElement, id = `dlg${++field.n}`; let value; const d = h('dialog', { class: kind || (wide ? 'wide' : ''), 'aria-labelledby': id }), end = (v) => { value = v; d.close(); }; d.append(h('h1', { id }, title), ...[build(end)].flat()); d.addEventListener('close', () => { d.remove(); if (back?.isConnected) back.focus(); done(value); }); document.body.append(d); d.showModal(); });
+  return new Promise((done) => { const back = document.activeElement, id = `dlg${++field.n}`; let value; const d = h('dialog', { class: kind || (wide ? 'wide' : ''), 'aria-labelledby': id }), end = (v) => { value = v; d.close(); }; d.append(h('h1', { id }, title), ...[build(end)].flat()); d.addEventListener('close', () => { setTimeout(() => d.remove(), 170); if (back?.isConnected) back.focus(); done(value); }); for (const x of document.querySelectorAll('dialog:not([open])')) x.remove(); document.body.append(d); d.showModal(); });
 }
 /** What everybody should know before using the app. The installer shows the same list. */
 export const FACTS = 13, facts = () => h('ul', { class: 'facts' }, Array.from({ length: FACTS }, (_, i) => h('li', null, t(`p.${i + 1}`)))), goodToKnow = () => dialog(t('set.privacy'), (end) => [facts(), buttons(h('button', { class: 'btn go', onclick: () => end() }, t('close')))], { wide: true });

@@ -69,7 +69,7 @@ Give this whole file to a developer or an AI coding tool. It is the full brief.
 | Notifications | Windows notifications, click opens the website, quiet hours, grouping |
 | Clean-up | Duplicate finder, dead-link checker, "removed in browser" review |
 | Data | Export to HTML, CSV and JSON; automatic local backups; restore |
-| App | Light, dark and follow-Windows themes; tray icon; start with Windows (asked, not assumed); English (US, default), Japanese, Korean, German and French |
+| App | One light design, no dark mode (owner decision, 2026-12-31); tray icon; start with Windows (asked, not assumed); English (US, default), Japanese, Korean, German and French |
 
 ### Added in 0.2.0 (owner's request, 30 December 2026)
 | Feature | Rule |
@@ -506,23 +506,23 @@ Every screen needs its empty, loading, error and offline state designed, not onl
 
 Direction taken from the `ui-ux-pro-max` skill: "Minimalism and Swiss style", low variation, subtle motion. Its palette was cut to one accent colour to keep the look calm. Run the skill again when building each screen.
 
-- **Look:** clean and quiet. Cool neutral greys and one royal blue accent on navy or white. Red only for errors and deleting. No gradients, no decorative pictures, no rows of coloured labels.
+- **Look:** clean and quiet. Cool neutral greys and one royal blue accent on white. Light only. Red only for errors and deleting. Very soft blue shading only on the main button, icons and the sync line; no decorative pictures, no rows of coloured labels.
 - **Colour tokens**, never raw values in components:
 
-| Token | Light | Dark |
-|---|---|---|
-| Background | `#F8FAFA` | `#0F1414` |
-| Surface | `#FFFFFF` | `#171D1D` |
-| Text | `#142020` | `#E8EEEE` |
-| Secondary text | `#4B5A5A` | `#A3B1B1` |
-| Border | `#DCE4E4` | `#2A3333` |
-| Accent | `#1D4FD7`, white text | `#8FB0FF`, dark text |
-| Danger | `#B91C1C` | `#F87171` |
+| Token | Light |
+|---|---|
+| Background | `#F1F4FA` |
+| Surface | `#FFFFFF` |
+| Text | `#101A30` |
+| Secondary text | `#55627B` |
+| Border | `#E0E6F0` |
+| Accent | `#1F4FE0`, white text |
+| Danger | `#B42318` |
 
 - **Type:** Segoe UI Variable, falling back to Segoe UI and the system font. Nothing is downloaded. 14 px in lists, 16 px for reading, never below 12 px.
 - **Spacing:** steps of 4 px. Comfortable and compact list density.
 - **Icons:** one SVG set (Lucide, ISC licence). No emoji as icons. Website icons come from the page only if fetching is allowed; otherwise show the first letter.
-- **Motion:** 120 to 200 ms fades and small moves, only to explain what happened. None when Windows has animations turned off.
+- **Motion:** 150 to 300 ms, only to explain what happened: the selection mark glides, things arrive one after the other, a bookmark that just came from a browser lights up once (`src/ui/motion.js`). Never repeated when a page refreshes itself. None when Windows has animations turned off.
 - **Long content:** long links are cut with "…" and shown in full in the details panel. Lists draw only the visible rows.
 - **Window:** works from 800 × 560 upwards and at 100% to 200% scaling.
 
@@ -616,7 +616,7 @@ These are goals to be measured in the test runs, not claims to publish.
 
 1. **Unit** (`node --test`): time conversion, readers, comparing, link keys, search parser, text comparison, CSV safety, schedules.
 2. **Integration**: engine with a real database, watching files as they are replaced, database upgrades from every earlier version.
-3. **App**: the real Electron window, with screenshots in light and dark.
+3. **App**: the real Electron window, with screenshots.
 4. **Connector**: an automated Chromium with the extension, the bridge and the app together.
 5. **Installer**: silent install, start, sync a made-up profile, upgrade, uninstall.
 
