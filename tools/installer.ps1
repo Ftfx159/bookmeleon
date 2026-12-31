@@ -20,6 +20,14 @@ if (Test-Path $mark) { throw 'The app runs any code it is given.' }; 'Cannot be 
 $was = [IO.File]::ReadAllBytes($asar); $bytes = [byte[]]$was.Clone(); $i = [Text.Encoding]::ASCII.GetString($bytes).IndexOf('requestSingleInstanceLock'); if ($i -lt 0) { throw 'The place to change was not found.' }; $bytes[$i] = 82; [IO.File]::WriteAllBytes($asar, $bytes)
 $p = Start-Process $exe.FullName -PassThru; Start-Sleep 8; if (-not $p.HasExited) { throw 'A changed app still opens.' }; 'A changed app does not open'; Close-App; [IO.File]::WriteAllBytes($asar, $was)
 $p = Start-Process $exe.FullName -PassThru; Start-Sleep 8; if ($p.HasExited) { throw 'The restored app does not open.' }; 'Opens again once it is whole'; Close-App
+# An update from inside the app: the same installer, without questions, while the app is open. The library, the choices and the startup entry have to stay.
+$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }; Set-ItemProperty $run $name 'kept'
+$p = Start-Process $exe.FullName -PassThru; Start-Sleep 6; $old = (Get-Item $exe.FullName).CreationTimeUtc; $born = (Get-Item "$data\library.db").CreationTimeUtc; $time = [Diagnostics.Stopwatch]::StartNew()
+$i = Start-Process $setup.FullName '--updated', '/S', '--force-run' -PassThru; if (-not $i.WaitForExit(120000)) { throw 'The update did not finish.' }; if ($i.ExitCode) { throw "The update ended with $($i.ExitCode)." }
+for ($k = 0; $k -lt 20 -and -not (Get-Process $name -ErrorAction Ignore | Where-Object StartTime -gt $p.StartTime.AddSeconds(5)); $k++) { Start-Sleep 1 }
+if (-not $p.HasExited) { throw 'The old version is still running.' }; if (-not (Get-Process $name -ErrorAction Ignore)) { throw 'The app did not open again after the update.' }
+if ((Get-Item $exe.FullName).CreationTimeUtc -eq $old) { throw 'The update replaced nothing.' }; if ((Get-Item "$data\library.db").CreationTimeUtc -ne $born) { throw 'The update made a new library.' }; if ((Get-Item $run).GetValue($name) -ne 'kept') { throw 'The update removed the startup entry.' }
+"Updated by itself in $([int]$time.Elapsed.TotalSeconds) s and opened again, with the same library"; Close-App
 # As if every option was used: uninstalling must take all of it away, but keep the library.
 $left = @('HKCU:\Software\Classes\CLSID\{7B0F3E0B-5E0C-4C6B-9A53-1E7B5B0E6C41}') + ('Google\Chrome', 'Chromium', 'Microsoft\Edge', 'BraveSoftware\Brave-Browser', 'Vivaldi' | ForEach-Object { "HKCU:\Software\$_\NativeMessagingHosts\com.ftfxtechsolutions.bookmeleon" })
 foreach ($k in $left) { New-Item $k -Force | Out-Null }

@@ -34,6 +34,7 @@
 | **More than one PC** | Keeps PCs the same through a folder you choose, such as a cloud drive or a USB stick. No account. |
 | **Import and export** | HTML, CSV and JSON, so you can always leave. |
 | **Backups** | Made every day by itself. |
+| **Updates from the app** | Tells you about a new version, checks that the file is the official one, and installs it when you say so. |
 | **Five languages** | English (US), Japanese, Korean, German and French. |
 
 ## Screenshots
@@ -88,7 +89,8 @@ The result must be the same as the SHA-256 on the release page. The installer is
 
 ## Privacy
 - No account, no tracking and no advertising. Your bookmarks are not sent to us or anyone else.
-- The app contacts websites only for the things you switch on, such as link checks and watching. Those websites then see your internet address, like on any visit.
+- The app contacts the websites you saved only for the things you switch on, such as link checks and watching. Those websites then see your internet address, like on any visit.
+- After the first setup, the app asks ftfxtechsolutions.com once a day for the newest version. Nothing about your bookmarks or your PC is sent, and you can switch it off in Settings.
 - The library is not encrypted, except for the private collection. The files in a sync folder are not encrypted either.
 - [SECURITY.md](SECURITY.md) explains how the app is protected and what it cannot protect.
 
@@ -111,6 +113,8 @@ The result must be the same as the SHA-256 on the release page. The installer is
 **Can it find dead links and duplicate bookmarks?** Yes. Duplicates are combined by themselves. Link checks are off until you switch them on.
 
 **Is it really free?** Yes, and the code is open under the MIT license.
+
+**How do I get a newer version?** The app tells you about it. Select **Update now**: it downloads the file, compares its SHA-256, installs it and opens again. Version 0.7.1 cannot do this yet, so it needs one manual download.
 
 **How do I remove the app?** In Windows Settings > Apps. It asks whether to keep your library.
 

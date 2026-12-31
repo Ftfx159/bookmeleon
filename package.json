@@ -1,7 +1,7 @@
 {
   "name": "bookmeleon",
   "productName": "BookMeleon",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Free bookmark manager for Windows: all your browser bookmarks in one private, searchable place",
   "homepage": "https://github.com/Ftfx159/bookmeleon#readme",
   "repository": { "type": "git", "url": "git+https://github.com/Ftfx159/bookmeleon.git" },
