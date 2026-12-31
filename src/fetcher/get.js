@@ -17,7 +17,7 @@ const fail = (code) => Object.assign(new Error(code), { code });
 const retryAfter = (v, now = Date.now()) => { if (!v) return null; const ms = /^\d+$/.test(v) ? Number(v) * 1000 : Date.parse(v) - now; return Number.isFinite(ms) && ms > 0 ? Math.min(ms, 7 * 86400000) : null; };
 /** @param {{ etag?: string|null, modified?: string|null, allow?: string[], body?: boolean, time?: number, resolve?: Function, types?: RegExp, raw?: number, visit?: (u: URL) => Promise<void> }} [o] */
 async function get(raw, o = {}) {
-  const signal = AbortSignal.timeout(o.time ?? TIME); let u = new URL(raw);
+  const signal = AbortSignal.timeout(o.time ?? TIME); let u = new URL(raw), to = null, fixed = true; // "to": where the page moved for good
   for (let hop = 0; ; hop++) {
     if (u.protocol !== 'http:' && u.protocol !== 'https:') throw fail('SCHEME'); if (u.username || u.password) { u.username = ''; u.password = ''; }
     const name = u.hostname.replace(/^\[|\]$/g, ''), mine = (o.allow || []).includes(u.host.toLowerCase());
@@ -25,8 +25,8 @@ async function get(raw, o = {}) {
     if (!list.length) throw fail('ENOTFOUND'); if (!mine && !list.every((a) => isPublic(a.address))) throw fail('PRIVATE');
     if (o.visit) await o.visit(u);
     const r = await once(u, list, signal, o);
-    if ([301, 302, 303, 307, 308].includes(r.status) && r.location) { if (hop >= HOPS) throw fail('REDIRECTS'); try { u = new URL(r.location, u); } catch { throw fail('REDIRECTS'); } continue; }
-    return { ...r, url: u.href };
+    if ([301, 302, 303, 307, 308].includes(r.status) && r.location) { if (hop >= HOPS) throw fail('REDIRECTS'); try { u = new URL(r.location, u); } catch { throw fail('REDIRECTS'); } fixed &&= r.status === 301 || r.status === 308; if (fixed) to = u.href; continue; }
+    return { ...r, url: u.href, to };
   }
 }
 /** Connects to exactly the addresses that were checked, so a second name lookup cannot change them */

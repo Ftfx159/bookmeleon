@@ -410,7 +410,7 @@ Add indexes for `host`, `added_at`, `placement.bookmark_id` and `watch.next_chec
 - Searches name, link, description, notes, tags and folder names, and shows results while typing.
 - Two FTS5 indexes: `unicode61` with `remove_diacritics 2` for words and word beginnings, and `trigram` for parts of words, links and languages without spaces. Trigram needs at least 3 characters; for 1 or 2 characters use a limited `LIKE`.
 - Order: exact name, name begins with, domain, tags, description, then recently added. Highlight the matching part.
-- Filters, by click or typed: `site:`, `tag:`, `folder:`, `browser:`, `added:>2026-01-01`, `is:watched`, `is:changed`, `is:dead`, `is:duplicate`, `is:removed`, `"exact words"`, `-without`.
+- Filters, by click or typed: `site:`, `tag:`, `folder:`, `browser:`, `added:>2026-01-01`, `is:watched`, `is:changed`, `is:problem`, `is:broken`, `is:moved`, `is:dead`, `is:duplicate`, `is:removed`, `"exact words"`, `-without`.
 - User text is always turned into a safe query by our own parser. Never pass it straight to `MATCH` or build SQL from it.
 - Any search can be saved as a smart folder.
 - **Quick search.** A shortcut (default `Ctrl+Alt+B`, can be changed) opens a small window from any program: type, arrow keys, `Enter` opens, `Ctrl+C` copies. If another program already uses the shortcut, say so and ask for another.
@@ -426,8 +426,8 @@ Add indexes for `host`, `added_at`, `placement.bookmark_id` and `watch.next_chec
 - **Edit** one, or select many to tag, move, watch, export or delete.
 - **Delete** moves to Trash for 30 days, with an Undo message. It never deletes in the browser. A deleted bookmark that is still in the browser does not come back at the next sync, even after Trash is emptied (table `ignored`).
 - **Open** in the default browser, or choose any detected browser.
-- **Duplicates**: groups of exact and likely duplicates. The user picks which to keep; tags and notes are combined.
-- **Dead links**: run by hand or monthly. A link is "dead" only after 404 or 410, or an unknown domain, on 3 checks over at least 3 days. 401, 403, 429 and 5xx answers mean "could not check", not dead.
+- **Duplicates**: links that differ only in http/https, www, a final slash or tracking tags are combined automatically (can be switched off). Tags, notes, collections, highlights and reminders move to the one that stays; the others go to Trash. Every combination can be undone for 30 days and is then not repeated. Same name on the same website is only suggested. Browsers are never changed.
+- **Link problems**: off, weekly or monthly, by hand, and when a bookmark is opened. Reasons: page gone (404, 410), website gone, server error, certificate, no answer, endless redirect, sent to the start page, "not found" text, address for sale, moved for good (301, 308). Never marked after one failure: a missing page is asked again after 2 minutes, a silent or faulty website after 30 minutes and 6 hours. "Gone for good" needs 3 failures over at least 3 days. 401, 403, 429, 451 and robots.txt mean "could not check". Without any other answer from the internet in the last hour nothing is marked. A problem shows a red exclamation mark with its reason in words, a count in the menu and one grouped notification at most once an hour. Repairs: new address, likely addresses on the same website, change by hand, web archive, saved text, ignore. A new address can be undone for 30 days.
 
 ---
 
@@ -495,7 +495,7 @@ A different `ETag` alone is never reported as a change. Keep the latest text of 
 | Details | The five fields first, then browsers and folders, tags, notes, watch settings, change history |
 | Updates | Website changes, newest first, added and removed text, "Open" and "Mark all as seen" |
 | Browsers | Every browser and profile, status, method, last sync, schedule, "Sync now", connector guide |
-| Clean-up | Duplicates, dead links, removed in browser |
+| Clean-up | Link problems, duplicates, organize, removed in browser, Trash |
 | History | Every sync, what changed, undo |
 | Settings | General, sync, websites, notifications, shortcuts, data and backup, privacy, about |
 | Quick search | Small floating window |

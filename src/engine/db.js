@@ -40,6 +40,12 @@ CREATE TABLE vault (id INTEGER PRIMARY KEY CHECK (id=1), salt BLOB NOT NULL, cos
 CREATE TABLE secret (id INTEGER PRIMARY KEY, uid TEXT NOT NULL UNIQUE, hash TEXT NOT NULL UNIQUE, data BLOB NOT NULL, copy BLOB) STRICT;
 CREATE TABLE hidden (hash TEXT PRIMARY KEY) STRICT;
 CREATE TABLE pair (k TEXT PRIMARY KEY, data TEXT, gone INTEGER) STRICT;
+`, `
+ALTER TABLE bookmark ADD COLUMN link_why TEXT; ALTER TABLE bookmark ADD COLUMN link_to TEXT; ALTER TABLE bookmark ADD COLUMN link_ok_at INTEGER; ALTER TABLE bookmark ADD COLUMN link_told INTEGER; ALTER TABLE bookmark ADD COLUMN link_mute INTEGER NOT NULL DEFAULT 0;
+UPDATE bookmark SET link_why='gone' WHERE link_state IN ('dead','failing'); CREATE INDEX b_problem ON bookmark(link_state) WHERE link_state IN ('problem','dead','moved');
+CREATE TABLE repair (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('dup','move')), bookmark_id INTEGER NOT NULL REFERENCES bookmark(id) ON DELETE CASCADE, data TEXT NOT NULL, undone_at INTEGER) STRICT;
+CREATE INDEX r_bookmark ON repair(bookmark_id); CREATE TABLE apart (k TEXT PRIMARY KEY) STRICT;
+INSERT OR IGNORE INTO setting SELECT 's:links.every', '30' FROM setting WHERE key='s:links.monthly' AND value='true'; DELETE FROM setting WHERE key='s:links.monthly';
 `];
 
 class Db {

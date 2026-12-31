@@ -54,7 +54,9 @@ export const toggle = (label, on, onchange) => h('input', { type: 'checkbox', ro
 export const nothing = (title, text, ...more) => h('div', { class: 'nothing' }, h('h2', null, title), text && h('p', { class: 'soft' }, text), more);
 export const letter = (s) => { const g = [...new Intl.Segmenter(lang, { granularity: 'grapheme' }).segment(String(s || '').trim())].find((x) => /[\p{L}\p{N}]/u.test(x.segment)); return h('span', { class: 'ico', 'aria-hidden': 'true' }, (g?.segment || '#').toLocaleUpperCase(place)); };
 /** The website's own icon if there is one, otherwise the first letter */
-export const pic = (b) => (b.icon && b.host ? h('span', { class: 'ico pic', 'aria-hidden': 'true' }, h('img', { src: `icon/${encodeURIComponent(b.host)}`, alt: '', draggable: 'false', onerror: (e) => e.target.closest('.ico')?.replaceWith(letter(b.title)) })) : letter(b.title));
+const plainPic = (b) => (b.icon && b.host ? h('span', { class: 'ico pic', 'aria-hidden': 'true' }, h('img', { src: `icon/${encodeURIComponent(b.host)}`, alt: '', draggable: 'false', onerror: (e) => e.target.closest('.ico')?.replaceWith(letter(b.title)) })) : letter(b.title));
+/** The same, with a red exclamation mark when the link has a problem */
+export const pic = (b) => (b.problem ? h('span', { class: 'flagged' }, plainPic(b), h('span', { class: 'flag', role: 'img', 'aria-label': t(`why.${b.link_why}`), title: t(`why.${b.link_why}`) }, '!')) : plainPic(b));
 /** Marks the searched words in a name, as text pieces */
 export function marked(text, terms) { const list = terms.filter((x) => x.length > 0).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')); if (!list.length) return [text]; return text.split(new RegExp(`(${list.join('|')})`, 'giu')).map((p, i) => (i % 2 ? h('mark', null, p) : p)); }
 export const terms = (q) => (q.match(/"[^"]*"|\S+/g) || []).filter((x) => !/^-|^(site|tag|folder|browser|added|is):/i.test(x)).map((x) => x.replace(/"/g, ''));

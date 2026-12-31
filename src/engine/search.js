@@ -1,5 +1,5 @@
 // Turns what a person types into a safe search. Their text only ever travels as a bound value.
-const { TITLE, DESC } = require('./library'), { spaced } = require('./pages'), DAY = 86400000;
+const { TITLE, DESC, PROBLEM } = require('./library'), { spaced } = require('./pages'), DAY = 86400000;
 const REMOVED = 'EXISTS (SELECT 1 FROM placement p WHERE p.bookmark_id=b.id) AND NOT EXISTS (SELECT 1 FROM placement p WHERE p.bookmark_id=b.id AND p.removed_at IS NULL)';
 const like = (s) => `%${s.replace(/[\\%_]/g, '\\$&')}%`, fts = (s) => `"${s.replace(/"/g, '""')}"`;
 
@@ -22,11 +22,11 @@ function condition(f) {
     case 'folder': return ["EXISTS (SELECT 1 FROM placement p WHERE p.bookmark_id=b.id AND p.folder_path LIKE ? ESCAPE '\\')", like(JSON.stringify(v).slice(1, -1))];
     case 'browser': return ["EXISTS (SELECT 1 FROM placement p JOIN source s ON s.id=p.source_id WHERE p.bookmark_id=b.id AND (s.browser_key=? OR s.browser_name LIKE ? ESCAPE '\\'))", v.toLowerCase(), like(v)];
     case 'added': { const d = date(v); if (!d) return ['0']; return d.op === '>' ? ['b.added_at>=?', d.from] : d.op === '<' ? ['b.added_at<?', d.from] : ['b.added_at>=? AND b.added_at<?', d.from, d.to]; }
-    default: return [({ watched: 'EXISTS (SELECT 1 FROM watch w WHERE w.bookmark_id=b.id)', changed: 'EXISTS (SELECT 1 FROM page_change c WHERE c.bookmark_id=b.id AND c.seen_at IS NULL)', dead: "b.link_state='dead'", removed: REMOVED, favourite: 'b.favourite=1', noted: 'b.notes IS NOT NULL', highlighted: 'EXISTS (SELECT 1 FROM note n WHERE n.bookmark_id=b.id)', reminder: 'EXISTS (SELECT 1 FROM reminder r WHERE r.bookmark_id=b.id)', saved: 'EXISTS (SELECT 1 FROM pages.page p WHERE p.uid=b.uid)', forgotten: `b.host IS NOT NULL AND b.added_at < ${Date.now() - 180 * DAY} AND COALESCE(b.opened_at,0) < ${Date.now() - 180 * DAY}`, untagged: 'NOT EXISTS (SELECT 1 FROM bookmark_tag x WHERE x.bookmark_id=b.id)' })[v.toLowerCase()] || '0'];
+    default: return [({ watched: 'EXISTS (SELECT 1 FROM watch w WHERE w.bookmark_id=b.id)', changed: 'EXISTS (SELECT 1 FROM page_change c WHERE c.bookmark_id=b.id AND c.seen_at IS NULL)', dead: "b.link_state='dead'", problem: PROBLEM, moved: "b.link_state='moved'", broken: "b.link_state IN ('problem','dead')", removed: REMOVED, favourite: 'b.favourite=1', noted: 'b.notes IS NOT NULL', highlighted: 'EXISTS (SELECT 1 FROM note n WHERE n.bookmark_id=b.id)', reminder: 'EXISTS (SELECT 1 FROM reminder r WHERE r.bookmark_id=b.id)', saved: 'EXISTS (SELECT 1 FROM pages.page p WHERE p.uid=b.uid)', forgotten: `b.host IS NOT NULL AND b.added_at < ${Date.now() - 180 * DAY} AND COALESCE(b.opened_at,0) < ${Date.now() - 180 * DAY}`, untagged: 'NOT EXISTS (SELECT 1 FROM bookmark_tag x WHERE x.bookmark_id=b.id)' })[v.toLowerCase()] || '0'];
   }
 }
 /** One bookmark as the lists show it */
-const row = (db, id) => db.get(`SELECT b.id, b.uid, b.url, b.host, ${TITLE} AS title, ${DESC} AS description, b.added_at, b.modified_at, b.modified_from, b.favourite, b.link_state, b.trashed_at, EXISTS (SELECT 1 FROM pages.icon i WHERE i.host=b.host AND i.data IS NOT NULL) AS icon, EXISTS (SELECT 1 FROM pages.page p WHERE p.uid=b.uid) AS saved FROM bookmark b WHERE b.id=?`, id);
+const row = (db, id) => db.get(`SELECT b.id, b.uid, b.url, b.host, ${TITLE} AS title, ${DESC} AS description, b.added_at, b.modified_at, b.modified_from, b.favourite, b.link_state, b.link_why, b.link_to, (${PROBLEM}) AS problem, b.trashed_at, EXISTS (SELECT 1 FROM pages.icon i WHERE i.host=b.host AND i.data IS NOT NULL) AS icon, EXISTS (SELECT 1 FROM pages.page p WHERE p.uid=b.uid) AS saved FROM bookmark b WHERE b.id=?`, id);
 /** @param {{ all?: boolean, favourite?: boolean, tag?: string, source?: number, limit?: number, offset?: number, sort?: string, trash?: boolean, collection?: number, count?: boolean }} [o] */
 function search(db, text, o = {}) {
   const { terms, filters } = parse(text), where = [o.trash ? 'b.trashed_at IS NOT NULL' : 'b.trashed_at IS NULL'], args = [];

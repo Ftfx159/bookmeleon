@@ -8,7 +8,7 @@ function link(raw) {
   // URL already lower-cases the scheme and host, drops the default port and adds "/" to an empty path
   return { url, key: web ? u.href : url, host: web ? u.hostname : null, web };
 }
-/** Links that are probably the same page. Only ever used to suggest, never to merge. */
+/** Links that lead to the same page although they are written differently. Joining them can always be undone. */
 function looseKey(raw) {
   const l = link(raw); if (!l || !l.web) return null;
   const u = new URL(l.key);

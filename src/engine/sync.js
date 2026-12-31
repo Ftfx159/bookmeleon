@@ -86,7 +86,7 @@ function sync(db, sourceId, items, { now = Date.now(), trigger = 'auto', partial
 /** The link itself was edited. Keep the user's notes and tags when no other browser uses the old link. */
 function relink(db, p, x) {
   const other = db.get('SELECT id FROM bookmark WHERE url_key=?', x.l.key), shared = db.get('SELECT 1 FROM placement WHERE bookmark_id=? AND id<>?', p.bookmark_id, p.id);
-  if (!other && !shared) { db.run(`UPDATE bookmark SET url=?,url_key=?,host=?,link_state='unchecked' WHERE id=?`, x.l.url, x.l.key, x.l.host, p.bookmark_id); db.run('DELETE FROM watch WHERE bookmark_id=?', p.bookmark_id); return p.bookmark_id; }
+  if (!other && !shared) { db.run(`UPDATE bookmark SET url=?,url_key=?,host=?,link_state='unchecked', link_why=NULL, link_to=NULL, link_mute=0, link_told=NULL, link_fails=0, link_fail_first=NULL, link_checked_at=NULL, link_next_at=NULL WHERE id=?`, x.l.url, x.l.key, x.l.host, p.bookmark_id); db.run('DELETE FROM watch WHERE bookmark_id=?', p.bookmark_id); return p.bookmark_id; }
   const id = other?.id ?? lib.insert(db, x.l, { title_browser: x.title || null, added_at: x.addedAt ?? null });
   db.run('UPDATE placement SET bookmark_id=? WHERE id=?', id, p.id); return id;
 }

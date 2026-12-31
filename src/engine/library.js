@@ -1,6 +1,8 @@
 // Everything the user can do to their own library. The user's words always win over the browser's.
-const { randomUUID } = require('node:crypto'), pages = require('./pages'), { link, looseKey } = require('./link');
+const { randomUUID } = require('node:crypto'), pages = require('./pages'), { link, looseKey, hash } = require('./link');
 const DAY = 86400000;
+/** What gets the red mark: it stopped working or moved, and the user did not say "ignore" */
+const PROBLEM = "b.link_state IN ('problem','dead','moved') AND b.link_mute=0";
 const TITLE = `COALESCE(NULLIF(b.title_user,''), NULLIF(b.title_browser,''), NULLIF(b.title_page,''), b.host, b.url)`;
 const DESC = `COALESCE(NULLIF(b.desc_user,''), NULLIF(b.desc_browser,''), NULLIF(b.desc_page,''), '')`;
 const clean = (s, max = 4000) => String(s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, max);
@@ -67,28 +69,13 @@ const emptyOldTrash = (db, now = Date.now(), days = 30) => purge(db, db.all('SEL
 
 function details(db, id) {
   const b = db.get(`SELECT b.*, ${TITLE} AS title, ${DESC} AS description FROM bookmark b WHERE b.id=?`, id); if (!b) return null;
-  return { ...b, tags: db.all('SELECT t.name FROM bookmark_tag x JOIN tag t ON t.id=x.tag_id WHERE x.bookmark_id=? ORDER BY t.name', id).map((t) => t.name),
+  return { ...b, problem: ['problem', 'dead', 'moved'].includes(b.link_state) && !b.link_mute, tags: db.all('SELECT t.name FROM bookmark_tag x JOIN tag t ON t.id=x.tag_id WHERE x.bookmark_id=? ORDER BY t.name', id).map((t) => t.name),
     places: db.all('SELECT s.browser_key, s.browser_name, s.profile_name, p.folder_path, p.added_at, p.removed_at FROM placement p JOIN source s ON s.id=p.source_id WHERE p.bookmark_id=? ORDER BY s.browser_name', id).map((p) => ({ ...p, folder: JSON.parse(p.folder_path) })) };
 }
-/** Links that differ only in http/https, www, a final slash or tracking tags */
+/** Links that differ only in http/https, www, a final slash or tracking tags, except those the user wants to keep apart */
 function duplicates(db) {
   const groups = new Map();
   for (const b of db.all('SELECT id, url FROM bookmark WHERE trashed_at IS NULL AND host IS NOT NULL')) { const k = looseKey(b.url); if (k) { if (!groups.has(k)) groups.set(k, []); groups.get(k).push(b.id); } }
-  return [...groups.values()].filter((g) => g.length > 1);
+  return [...groups].filter(([k, g]) => g.length > 1 && !db.get('SELECT 1 FROM apart WHERE k=?', hash(k))).map((x) => x[1]);
 }
-/** Keep one bookmark and carry over the others' tags, notes and star. The others go to Trash. */
-function merge(db, keep, others, now = Date.now()) {
-  db.tx(() => {
-    const k = db.get('SELECT notes FROM bookmark WHERE id=?', keep), notes = [k.notes];
-    for (const id of others) {
-      if (id === keep) continue;
-      const o = db.get('SELECT notes, favourite FROM bookmark WHERE id=?', id); if (!o) continue;
-      notes.push(o.notes); if (o.favourite) db.run('UPDATE bookmark SET favourite=1 WHERE id=?', keep);
-      db.run('INSERT OR IGNORE INTO bookmark_tag SELECT ?, tag_id FROM bookmark_tag WHERE bookmark_id=?', keep, id);
-      db.run('INSERT OR IGNORE INTO collection_item SELECT collection_id, ?, position FROM collection_item WHERE bookmark_id=?', keep, id);
-      db.run('UPDATE note SET bookmark_id=? WHERE bookmark_id=?', keep, id); db.run('INSERT OR IGNORE INTO reminder SELECT ?, due_at, told_at FROM reminder WHERE bookmark_id=?', keep, id); db.run('DELETE FROM reminder WHERE bookmark_id=?', id); trash(db, [id], now);
-    }
-    db.run('UPDATE bookmark SET notes=? WHERE id=?', [...new Set(notes.filter(Boolean))].join('\n\n') || null, keep); reindex(db, keep);
-  });
-}
-module.exports = { TITLE, DESC, clean, reindex, insert, addTags, dropTags, add, edit, trash, restore, purge, emptyOldTrash, details, duplicates, merge };
+module.exports = { TITLE, DESC, clean, reindex, insert, addTags, dropTags, add, edit, trash, restore, purge, emptyOldTrash, details, duplicates, PROBLEM };

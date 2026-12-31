@@ -64,7 +64,7 @@ class Pair {
     const { db } = this, fresh = Boolean(db.get(`SELECT 1 FROM setting WHERE key='pair.fresh'`)), have = new Map(db.all(`SELECT k, data, gone FROM pair`).map((r) => [r.k, r])), t = this.now(); await rest();
     for await (const part of this.#parts()) db.tx(() => { for (const b of part) { const r = have.get('b:' + b.key); this.#stamp(b, r && { rec: r.data ? JSON.parse(r.data) : null, gone: r.gone }, fresh); have.delete('b:' + b.key); } });
     db.tx(() => {
-      for (const n of db.all('SELECT n.uid, b.url_key FROM note n JOIN bookmark b ON b.id=n.bookmark_id')) { const k = 'n:' + n.uid, r = have.get(k); if (!r || r.gone) db.run('INSERT OR REPLACE INTO pair VALUES (?,?,NULL)', k, JSON.stringify(hash(n.url_key))); have.delete(k); }
+      for (const n of db.all('SELECT n.uid, b.url_key FROM note n JOIN bookmark b ON b.id=n.bookmark_id')) { const k = 'n:' + n.uid, r = have.get(k); if (!r || r.gone || r.data !== JSON.stringify(hash(n.url_key))) db.run('INSERT OR REPLACE INTO pair VALUES (?,?,NULL)', k, JSON.stringify(hash(n.url_key))); have.delete(k); }
       for (const [k, r] of have) { if (r.gone) continue; if (k.startsWith('b:')) db.run('UPDATE pair SET data=NULL, gone=? WHERE k=?', Math.max(t, newest(JSON.parse(r.data)) + 1), k); else if (have.has('b:' + JSON.parse(r.data))) db.run('DELETE FROM pair WHERE k=?', k); else db.run('UPDATE pair SET data=NULL, gone=? WHERE k=?', t, k); } // the notes of a deleted bookmark go with it, without a word
       db.run(`DELETE FROM setting WHERE key='pair.fresh'`);
     });
@@ -100,7 +100,7 @@ class Pair {
   }
   #noteGone(k, t) { const n = this.db.get('SELECT id, changed_at c FROM note WHERE uid=?', k.slice(2)); if (!n || t <= n.c) return false; notes.drop(this.db, n.id); this.db.run('INSERT OR REPLACE INTO pair VALUES (?,NULL,?)', k, t); return true; }
   #note(m) {
-    const { db } = this, k = 'n:' + m.uid, old = db.get('SELECT id, bookmark_id b, changed_at c FROM note WHERE uid=?', m.uid); if (old) { if (m.changed_at <= old.c) return false; db.run('UPDATE note SET comment=?, changed_at=? WHERE id=?', m.comment, m.changed_at, old.id); lib.reindex(db, old.b); return true; }
+    const { db } = this, k = 'n:' + m.uid, old = db.get('SELECT id, bookmark_id b, changed_at c FROM note WHERE uid=?', m.uid); if (old) { if (m.changed_at <= old.c) return false; const to = this.books.get(m.book) ?? old.b; db.run('UPDATE note SET comment=?, changed_at=?, bookmark_id=? WHERE id=?', m.comment, m.changed_at, to, old.id); for (const b of new Set([old.b, to])) lib.reindex(db, b); return true; }
     const g = this.#get(k), b = this.books.get(m.book); if (!b || (g?.gone && g.gone >= m.changed_at)) return false; try { notes.add(db, b, m); } catch { return false; } db.run('INSERT OR REPLACE INTO pair VALUES (?,?,NULL)', k, JSON.stringify(m.book)); return true;
   }
 

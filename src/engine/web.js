@@ -1,16 +1,47 @@
 // Everything that needs a website: descriptions, change checks and dead links. Nothing runs unless the user allowed it.
 const { TITLE, reindex, clean: tidy } = require('./library'), pages = require('./pages'), { compare, enough, noise, size, clean } = require('./compare');
+const { link, looseKey } = require('./link');
 const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR, WEEK = 7 * DAY, EVERY = [60, 180, 360, 720, 1440, 10080], THIN = 30, KEEP = 20;
+/** The website itself says that the page is not there */
+const HARD = ['gone', 'host', 'home', 'soft', 'sale'];
+/** Answers that websites also give to programs they do not want */
+const UNSURE = (r) => r.status === 503 || ['TIMEOUT', 'NETWORK', 'ECONNRESET', 'EPROTO', 'SERVER', 'REDIRECTS'].includes(r.error);
+const MISSING = /^\W*(404\b|error 404|page not found|not found|page (does not|doesn[’']t) exist|(this|the) page (is no longer|isn[’']t) available|seite nicht gefunden|page (introuvable|non trouvée)|ページが見つかりません|お探しのページ|페이지를 찾을 수 없)|\b(404 not found|page not found|error 404)\W*$/i;
+const SALE = /\b(domain (name )?(is |may be )?for sale|this domain is for sale|buy this domain|domain (steht )?zum verkauf|domaine à vendre)\b/i;
+/** A page that answers "OK" but only says that it is gone, or that the address is for sale */
+function soft(page) { const n = size(page.blocks), head = [page.title || '', page.h1 || '']; return n < 400 && head.some((x) => SALE.test(x)) ? 'sale' : n < 200 && head.some((x) => x.length < 120 && MISSING.test(x.trim())) ? 'soft' : null; }
+const LOGIN = /(^|[/._-])(log-?in|sign-?in|sso|oauth2?|auth|consent|captcha|challenge|unsupported)([/._-]|$)/i, PLAIN = /^([a-z]{2}([-_][a-z]{2})?|index\.\w+|home|default\.\w+)$/i;
+const deep = (u) => u.pathname.split('/').filter((p) => p && !PLAIN.test(p)).length > 0, bare = (h) => h.replace(/^www\./, '');
+/** Where the page went for good. Only a real change counts: not https, "www", a language or a sign-in page. */
+function gone(url, to) {
+  if (!to || looseKey(to) === looseKey(url)) return null; const a = new URL(url), b = new URL(to); if (LOGIN.test(b.pathname) || /^(login|signin|accounts?|auth|sso|consent)\./i.test(b.hostname)) return null;
+  if (deep(a) && !deep(b) && !b.search && !b.hash) return 'home'; if (!deep(a) && bare(a.hostname) === bare(b.hostname)) return null; return 'moved';
+}
+/** One short word for what is wrong, or null when nothing is, or when the answer says nothing about the page */
+function trouble(url, r) {
+  if (r.status === 404 || r.status === 410) return 'gone'; if (r.status >= 500) return 'server'; if (r.error === 'ENOTFOUND') return 'host'; if (r.error === 'SERVER') return 'server'; if (r.error === 'REDIRECTS') return 'loop';
+  if (['CERT_HAS_EXPIRED', 'DEPTH_ZERO_SELF_SIGNED_CERT', 'ERR_TLS_CERT_ALTNAME_INVALID'].includes(r.error)) return 'cert'; if (['TIMEOUT', 'NETWORK', 'ECONNREFUSED', 'ECONNRESET', 'EHOSTUNREACH', 'ENETUNREACH', 'ETIMEDOUT', 'EPROTO'].includes(r.error)) return 'reach';
+  if (!(r.status >= 200 && r.status < 400)) return null; return (r.page && soft(r.page)) || gone(url, r.to);
+}
+/** Likely new places of a page, on its own website only. The start page comes last. */
+function guesses(url) {
+  const u = new URL(url), out = new Set(), put = (f) => { const x = new URL(url); x.protocol = 'https:'; x.hash = ''; if (u.protocol === 'http:' && u.port) x.protocol = 'http:'; f(x); if (link(x.href).key !== link(url).key) out.add(x.href); };
+  put(() => {}); put((x) => { x.search = ''; }); put((x) => { x.search = ''; x.pathname = x.pathname.replace(/\/(index|default)\.\w+$/i, '/').replace(/\.(html?|php|aspx?|jsp)$/i, ''); }); if (!/^\d|^\[/.test(u.hostname) && !u.port) put((x) => { x.hostname = /^www\./.test(x.hostname) ? x.hostname.slice(4) : `www.${x.hostname}`; });
+  put((x) => { x.search = ''; x.pathname = x.pathname.replace(/[^/]+\/?$/, ''); }); const l = [...out], root = new URL('/', l[0] || url).href; return [...l.filter((x) => x !== root), ...(link(url).key === root ? [] : [root])];
+}
+const parts = (s) => new Set(String(s || '').normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu) || []);
+/** Do two names mean the same page? Most of the words are the same. */
+function alike(a, b) { const x = parts(a), y = parts(b); if (!x.size || !y.size) return false; let n = 0; for (const w of x) if (y.has(w)) n++; return n / Math.max(x.size, y.size) >= 0.6 || (n >= 2 && n === Math.min(x.size, y.size)); }
 class Web {
   constructor({ db, ask, set = (_) => null, tell = (..._) => {}, now = Date.now, gap = 10000, many = 4 }) { Object.assign(this, { db, ask, set, tell, now, gap, many }); this.busy = new Set(); this.last = new Map(); this.online = true; this.paused = false; this.okAt = 0; this.jobs = new Set(); this.stopped = false; this.urgent = new Set(); /** websites whose icon is still wanted, with the address the page gave */ this.icons = new Map(); }
-  /** @type {any} */ db; ask; set; tell; now; gap; many; timer; monthly = 0; iconsAt = 0;
+  /** @type {any} */ db; ask; set; tell; now; gap; many; timer; linksAt = 0; iconsAt = 0;
   start() { this.timer = setInterval(() => this.tick(), 5000); this.tick(); }
   async stop() { this.stopped = true; clearInterval(this.timer); await Promise.allSettled(this.jobs); }
   #due() {
     const t = this.now(), out = [], b = 'b.id, b.url, b.host, b.trashed_at';
     for (const id of this.urgent) { const r = this.db.get(`SELECT ${b} FROM bookmark b WHERE b.id=? AND b.host IS NOT NULL`, id); if (r) out.push({ ...r, job: this.db.get('SELECT 1 FROM watch WHERE bookmark_id=?', id) ? 'watch' : 'describe' }); else this.urgent.delete(id); }
     if (this.set('net.watch')) out.push(...this.db.all(`SELECT ${b}, 'watch' job FROM watch w JOIN bookmark b ON b.id=w.bookmark_id WHERE w.next_check_at<=? AND w.state<>'paused' AND b.trashed_at IS NULL ORDER BY w.next_check_at LIMIT 1000`, t));
-    if (t - this.monthly > HOUR && this.set('links.monthly')) { this.monthly = t; this.queueLinks(30 * DAY); }
+    const often = this.set('links.every'); if (often && t - this.linksAt > HOUR) { this.linksAt = t; this.queueLinks(often * DAY); }
     out.push(...this.db.all(`SELECT ${b}, 'link' job FROM bookmark b WHERE b.link_next_at<=? AND b.trashed_at IS NULL ORDER BY b.link_next_at LIMIT 1000`, t));
     if (this.set('net.describe')) out.push(...this.db.all(`SELECT ${b}, 'describe' job FROM bookmark b WHERE b.page_checked_at IS NULL AND b.host IS NOT NULL AND b.trashed_at IS NULL ORDER BY b.id DESC LIMIT 1000`));
     if (this.set('net.icons') !== false && (this.set('net.describe') || this.set('net.watch'))) {
@@ -40,15 +71,34 @@ class Web {
     const root = new URL('/favicon.ico', x.url).href, same = (u) => { const h = new URL(u).host; return h === x.host || h.endsWith('.' + x.host.replace(/^www\./, '')); }; const r = await this.#ask({ kind: 'icon', url: x.icon && same(x.icon) ? x.icon : root }); if (!r.icon && x.icon && x.icon !== root && same(x.icon) && r.error !== 'NETWORK' && r.error !== 'TIMEOUT') return void this.icons.set(x.host, { ...x, icon: root });
     if (r.error === 'NETWORK' || r.error === 'TIMEOUT') return; this.db.run('INSERT INTO pages.icon VALUES (?,?,?,?) ON CONFLICT(host) DO UPDATE SET type=COALESCE(excluded.type,type), data=COALESCE(excluded.data,data), checked_at=excluded.checked_at', x.host, r.icon?.type ?? null, r.icon ? Buffer.from(r.icon.data, 'base64') : null, t); if (r.icon) this.tell('words', { id: x.id });
   }
-  async describe(x) { const r = await this.#ask({ kind: 'page', url: x.url }); if (r.error) { this.db.run('UPDATE bookmark SET page_checked_at=? WHERE id=?', this.now(), x.id); return; } this.#seen(r); this.db.tx(() => { if (r.page) { this.#words(x.id, r.page); this.#copy(x.id, r.page); } else this.db.run('UPDATE bookmark SET page_checked_at=? WHERE id=?', this.now(), x.id); }); if (r.page) this.#want(x, r.page); }
+  async describe(x) { const r = await this.#ask({ kind: 'page', url: x.url }); this.#seen(r); this.#state(x.id, r); if (r.error) { this.db.run('UPDATE bookmark SET page_checked_at=? WHERE id=?', this.now(), x.id); return; } this.db.tx(() => { if (r.page) { this.#words(x.id, r.page); this.#copy(x.id, r.page); } else this.db.run('UPDATE bookmark SET page_checked_at=? WHERE id=?', this.now(), x.id); }); if (r.page) this.#want(x, r.page); }
   #seen(r) { if (r.status) this.okAt = this.now(); }
-  async link(x) { const r = await this.#ask({ kind: 'status', url: x.url }); this.#seen(r); this.#state(x.id, r); this.tell('link', { id: x.id }); }
-  /** Dead only after three failed checks over at least three days. A blocked or busy site is not dead. */
+  async link(x) {
+    const soft = ['soft', 'sale'].includes(this.db.get('SELECT link_why w FROM bookmark WHERE id=?', x.id)?.w); // only the page's own words can clear this one
+    const r = await this.#ask({ kind: soft ? 'page' : 'status', url: x.url }); this.#seen(r); this.#state(x.id, r); this.tell('link', { id: x.id });
+  }
+  /**
+   * What the answer of a website says about a bookmark. Nothing is marked after a single failure:
+   * a missing page is asked again after 2 minutes, a silent website after 30 minutes and 6 hours. "Gone for good" needs three failures over three days.
+   */
   #state(id, r) {
-    const t = this.now(), b = this.db.get('SELECT link_fails f, link_fail_first a, link_state s FROM bookmark WHERE id=?', id); if (!b) return;
-    const gone = r.status === 404 || r.status === 410 || (r.error === 'ENOTFOUND' && t - this.okAt < HOUR), good = r.status >= 200 && r.status < 400;
-    if (good) this.db.run(`UPDATE bookmark SET link_state='ok', link_fails=0, link_fail_first=NULL, link_next_at=NULL, link_checked_at=? WHERE id=?`, t, id);
-    else if (gone) { const first = b.a ?? t, n = b.f + 1, dead = n >= 3 && t - first >= 3 * DAY; this.db.run('UPDATE bookmark SET link_state=?, link_fails=?, link_fail_first=?, link_next_at=?, link_checked_at=? WHERE id=?', dead ? 'dead' : 'failing', n, first, dead ? null : t + 36 * HOUR, t, id); } else this.db.run('UPDATE bookmark SET link_state=?, link_next_at=NULL, link_checked_at=? WHERE id=?', b.s === 'dead' || b.s === 'failing' ? b.s : 'unknown', t, id);
+    const t = this.now(), b = this.db.get('SELECT url, link_fails f, link_fail_first a, link_state s, link_why w, link_to d, link_ok_at k FROM bookmark WHERE id=?', id); if (!b) return;
+    const put = (f) => { const k = Object.keys(f); this.db.run(`UPDATE bookmark SET link_checked_at=?, ${k.map((c) => c + '=?').join(', ')} WHERE id=?`, t, ...Object.values(f), id); if (f.link_state && f.link_state !== b.s) this.tell('link', { id }); };
+    const why = trouble(b.url, r), bad = ['failing', 'problem', 'dead'].includes(b.s);
+    if (why === 'moved') return put({ link_state: 'moved', link_why: why, link_to: r.to, link_fails: 0, link_fail_first: null, link_next_at: null, link_ok_at: t, ...(b.s === 'moved' && b.d === r.to ? {} : { link_told: null, link_mute: 0 }) });
+    if (why === null) { if (r.status >= 200 && r.status < 400) return put({ link_state: 'ok', link_why: null, link_to: null, link_fails: 0, link_fail_first: null, link_next_at: null, link_ok_at: t, link_told: null, link_mute: 0 }); return put(bad ? { link_next_at: this.set('links.every') ? t + 36 * HOUR : null } : { link_state: b.s === 'moved' ? b.s : 'unknown', link_next_at: null }); }
+    if (!r.status && t - this.okAt > HOUR) return put({ link_next_at: t + HOUR }); // no website answered lately, so it may be this PC's own connection
+    if (UNSURE(r) && !b.k) return put({ link_state: 'unknown', link_next_at: null }); // it never answered the app: it may simply refuse programs
+    const hard = HARD.includes(why), n = b.f + 1, first = b.a ?? t, sure = hard ? n >= 2 : n >= 3 && t - first >= 6 * HOUR, dead = ['gone', 'host'].includes(why) && n >= 3 && t - first >= 3 * DAY, state = dead ? 'dead' : sure || b.s === 'problem' || b.s === 'dead' ? 'problem' : 'failing';
+    put({ link_state: state, link_why: why, link_to: null, link_fails: n, link_fail_first: first, link_next_at: dead ? null : state === 'problem' ? (this.set('links.every') || (hard && n < 4) ? t + 36 * HOUR : null) : t + (hard ? 2 * MIN : n === 1 ? 30 * MIN : 6 * HOUR), ...(b.w === why ? {} : { link_mute: 0, link_told: null }) });
+  }
+  /** The user opened or asked about this bookmark: look at it now */
+  look(id) { this.db.run('UPDATE bookmark SET link_next_at=? WHERE id=? AND host IS NOT NULL', this.now(), id); this.last.delete(this.db.get('SELECT host FROM bookmark WHERE id=?', id)?.host); this.tick(); }
+  /** Looks for a broken page at likely addresses on the same website. Up to three that work, the best first. */
+  async ideas(id) {
+    const b = this.db.get(`SELECT b.url, ${TITLE} t FROM bookmark b WHERE b.id=?`, id), out = new Map(); if (!b) return []; for (const url of guesses(b.url)) {
+      const r = await this.#ask({ kind: 'page', url }); this.#seen(r); if (!r.page || soft(r.page)) continue; const to = r.to || url, home = new URL(to).pathname === '/'; if (home && deep(new URL(b.url)) && new URL(url).pathname !== '/') continue; if (looseKey(to) === looseKey(b.url) && link(to).key === link(b.url).key) continue; const same = alike(b.t, r.page.title) || alike(b.t, r.page.h1), k = looseKey(to); if (!out.has(k)) out.set(k, { url: to, title: tidy(r.page.title, 300) || to, same, home }); if (same && !home) break;
+    } return [...out.values()].sort((x, y) => Number(y.same) - Number(x.same)).slice(0, 3);
   }
   queueLinks(older = DAY) { const t = this.now(); return Number(this.db.run('UPDATE bookmark SET link_next_at=? WHERE host IS NOT NULL AND trashed_at IS NULL AND link_next_at IS NULL AND (link_checked_at IS NULL OR link_checked_at<?)', t, t - older).changes); }
   setWatch(ids, o) {
@@ -67,7 +117,7 @@ class Web {
   #next(w) { return this.now() + Math.round(w.every_minutes * MIN * (0.95 + Math.random() * 0.1)); } // spread out, so not everything runs at once
   #take(x, w, r) {
     const t = this.now(), put = (f) => { const k = Object.keys(f); this.db.run(`UPDATE watch SET last_check_at=?, ${k.map((c) => c + '=?').join(', ')} WHERE bookmark_id=?`, t, ...Object.values(f), x.id); };
-    if (!(w.method === 'feed') && !['PRIVATE', 'ROBOTS', 'TYPE'].includes(r.error)) this.#state(x.id, r);
+    if (!(w.method === 'feed')) this.#state(x.id, r);
     if (r.status === 304) return put({ failures: 0, next_check_at: this.#next(w), state: ['thin', 'noprice'].includes(w.state) ? w.state : 'ok' }), null;
     if (['ROBOTS', 'PRIVATE', 'TYPE', 'NOT_FEED'].includes(r.error)) return put({ state: { ROBOTS: 'robots', PRIVATE: 'private', TYPE: 'type', NOT_FEED: 'type' }[r.error], next_check_at: t + WEEK }), null;
     if (!r.page && !r.feed) { const n = w.failures + 1, wait = Math.max(r.retryAfter || 0, Math.min(WEEK, w.every_minutes * MIN * 2 ** Math.min(n - 1, 10))); return put({ failures: n, next_check_at: t + wait, state: n >= 10 ? 'paused' : w.content_text && w.state !== 'learning' ? 'error' : 'learning' }), null; }
@@ -95,4 +145,4 @@ class Web {
     return { id, bookmark: x.id, title: this.db.get(`SELECT ${TITLE} t FROM bookmark b WHERE b.id=?`, x.id).t, summary, notify: Boolean(w.notify) };
   }
 }
-module.exports = { Web, EVERY };
+module.exports = { Web, EVERY, trouble, guesses, alike };

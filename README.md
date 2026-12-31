@@ -13,7 +13,9 @@ All your browser bookmarks in one place on your own PC, kept up to date. For Win
 - Has a private collection, encrypted with your password.
 - Keeps two or more PCs the same through a folder you choose, without an account.
 - Suggests tags and related bookmarks. This is worked out on your PC, without any AI service.
-- Finds duplicates, dead links and forgotten bookmarks, and makes a daily backup.
+- Combines duplicates by itself, only in the app and never in your browser. You can undo it for 30 days.
+- Marks a bookmark with a red exclamation mark, and tells you, when its page is gone, moved, for sale or gives an error. Then it helps you repair the link: the new address, likely addresses on the same website, or the web archive.
+- Brings back forgotten bookmarks and makes a daily backup.
 
 **Status:** in development. There is no public version yet.
 
@@ -32,6 +34,7 @@ The installer, the first start and Settings show the full list in all five langu
 - When Chrome, Edge or a similar browser encrypts its bookmark file, you need to add our small connector extension, which is in the app's folder.
 - Chrome, Edge and similar browsers do not record when a bookmark was changed, so the app shows the changes it noticed itself.
 - Pages behind a login, or built only by scripts, cannot be watched reliably.
+- Link checks are off until you allow them. Some websites turn away automatic checks, so the app can miss a problem or, rarely, report one that you do not see in your browser.
 - A forgotten password for the private collection cannot be recovered. Older backups and your browser can still contain a bookmark that you made private.
 - Automatic syncing and reminders work only while the app is running.
 - Price alerts work only on pages that publish their price in the standard form for shops.

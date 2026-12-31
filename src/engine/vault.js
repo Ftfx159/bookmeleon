@@ -1,6 +1,6 @@
 // The private collection. Its bookmarks are taken out of the library and kept only in encrypted form.
 // A random key encrypts the bookmarks (AES-256-GCM). That key is itself encrypted with one made from the password (scrypt).
-const crypto = require('node:crypto'), zlib = require('node:zlib'), { promisify } = require('node:util'), { link, hash } = require('./link'), lib = require('./library'), pages = require('./pages'), notes = require('./notes');
+const crypto = require('node:crypto'), zlib = require('node:zlib'), { promisify } = require('node:util'), { link, hash } = require('./link'), lib = require('./library'), { shadows } = require('./repair'), pages = require('./pages'), notes = require('./notes');
 const COST = 2 ** 17, SHORTEST = 8, scrypt = /** @type {any} */ (promisify(crypto.scrypt)), fail = (code) => { throw Object.assign(new Error(code), { code }); };
 const seal = (key, data, about) => { const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', key, iv); c.setAAD(Buffer.from(about)); return Buffer.concat([iv, c.update(data), c.final(), c.getAuthTag()]); };
 const unseal = (key, box, about) => { const b = Buffer.from(box), d = crypto.createDecipheriv('aes-256-gcm', key, b.subarray(0, 12), { authTagLength: 16 }); d.setAAD(Buffer.from(about)); d.setAuthTag(b.subarray(-16)); return Buffer.concat([d.update(b.subarray(12, -16)), d.final()]); };
@@ -42,10 +42,12 @@ class Vault {
   /** Takes bookmarks out of the library. Nothing readable about them stays in its files. */
   put(ids, now = Date.now()) {
     this.#need(); let n = 0; const hosts = new Set(); this.db.tx(() => { for (const id of ids) {
-      const b = lib.details(this.db, id); if (!b) continue; const copy = pages.read(this.db, b.uid), key = link(b.url).key; hosts.add(b.host);
+      const b = lib.details(this.db, id); if (!b) continue; const copy = pages.read(this.db, b.uid), key = link(b.url).key; hosts.add(b.host); const { keys, others } = shadows(this.db, id);
       if (!this.has(key)) this.#store({ url: b.url, title: b.title, description: b.description, notes: b.notes || '', tags: b.tags, favourite: b.favourite, added_at: b.added_at, marks: notes.of(this.db, id) }, copy);
       for (const m of this.db.all('SELECT uid FROM note WHERE bookmark_id=?', id)) this.db.run('DELETE FROM pair WHERE k=?', 'n:' + m.uid); this.db.run('UPDATE pair SET data=NULL, gone=? WHERE k=?', now, 'b:' + hash(key));
       const text = JSON.stringify(b.url).slice(1, -1); this.db.run('DELETE FROM sync_change WHERE bookmark_id=? OR instr(before_json,?) OR instr(after_json,?)', id, text, text); lib.purge(this.db, [id], now); this.db.run('DELETE FROM ignored WHERE url_key=?', key); n++;
+      for (const i of others) { const o = this.db.get('SELECT url_key k FROM bookmark WHERE id=?', i); if (o) keys.push(o.k); lib.purge(this.db, [i], now); this.db.run('DELETE FROM sync_change WHERE bookmark_id=?', i); }
+      for (const k of new Set(keys)) if (k !== key) { this.db.run('INSERT OR IGNORE INTO hidden VALUES (?)', hash(k)); this.db.run('DELETE FROM ignored WHERE url_key=?', k); this.db.run('UPDATE pair SET data=NULL, gone=? WHERE k=?', now, 'b:' + hash(k)); const other = JSON.stringify(k).slice(1, -1); this.db.run('DELETE FROM sync_change WHERE instr(before_json,?) OR instr(after_json,?)', other, other); }
     }
     for (const h of hosts) if (h && !this.db.get('SELECT 1 FROM bookmark WHERE host=?', h)) this.db.run('DELETE FROM pages.icon WHERE host=?', h); this.db.run('DELETE FROM tag WHERE id NOT IN (SELECT tag_id FROM bookmark_tag)'); }); if (n) this.shred(); return n;
   }
