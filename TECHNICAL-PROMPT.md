@@ -1,8 +1,8 @@
-# Bookmark Saver for Windows: technical prompt (build specification)
+# BookMeleon for Windows: technical prompt (build specification)
 
 | | |
 |---|---|
-| Working name | Bookmark Saver (final name is open, see section 20) |
+| Name | BookMeleon (chosen by the owner on 2026-12-31) |
 | Owner | FTFX Tech Solutions |
 | Platform | Windows 10 and Windows 11, 64-bit |
 | Output | One `.exe` installer |
@@ -90,7 +90,7 @@ Give this whole file to a developer or an AI coding tool. It is the full brief.
 - **Highlights and notes:** stored as the quoted words with a place hint, found again after the page changes. Searchable, and part of the JSON export. `src/engine/notes.js`.
 - **Reminders:** told once, wait for quiet hours, shown even when change notifications are off. More than three at once become one message.
 - **Private collection:** scrypt (N = 2^17) and AES-256-GCM, each entry bound to its own ID. Moving a bookmark in rewrites the database files so that nothing readable stays in them. A hash of the link stops the browser sync from bringing it back. Locks when the window closes, when Windows locks or sleeps, and after 1 to 60 minutes. `src/engine/vault.js`.
-- **Sync through a folder:** each PC writes only its own `bookmark-saver-<id>.sync` (gzipped JSON) and reads the others. For each part of a bookmark the latest change wins. Deleting for good on one PC moves the bookmark to Trash on the other. Private bookmarks are never included. Not encrypted, and the app says so. `src/engine/pair.js`.
+- **Sync through a folder:** each PC writes only its own `bookmeleon-<id>.sync` (gzipped JSON) and reads the others. For each part of a bookmark the latest change wins. Deleting for good on one PC moves the bookmark to Trash on the other. Private bookmarks are never included. Not encrypted, and the app says so. `src/engine/pair.js`.
 
 ### Later (do not build now)
 
@@ -401,7 +401,7 @@ Add indexes for `host`, `added_at`, `placement.bookmark_id` and `watch.next_chec
 
 **Database upgrades.** Number each version with `PRAGMA user_version`. Make a backup before every upgrade. If an upgrade fails, put the backup back and tell the user. A newer database MUST NOT be opened by an older app.
 
-**Location.** `%APPDATA%\Bookmark Saver\`. The app removes its temporary copies when it starts.
+**Location.** `%APPDATA%\BookMeleon\`. The app removes its temporary copies when it starts.
 
 ---
 
@@ -459,7 +459,7 @@ A different `ETag` alone is never reported as a change. Keep the latest text of 
 - At most 4 websites at a time and 1 request at a time per website, with at least 10 seconds between them. Spread the checks over the period.
 - Follow `robots.txt` for scheduled checks. If a site asks not to be checked, show that and offer to open it by hand.
 - On 429 or 503, follow `Retry-After`. After errors wait longer each time, up to 7 days. After 10 failures in a row, pause and tell the user inside the app.
-- Honest user agent, `BookmarkSaver/<version>`, with no personal data. Never pretend to be a normal browser, and never go around a block or CAPTCHA.
+- Honest user agent, `BookMeleon/<version>`, with no personal data. Never pretend to be a normal browser, and never go around a block or CAPTCHA.
 - No cookies and no referrer. Limits: 20 seconds, 5 redirects, 5 MB after unpacking, and only HTML, XML and feed content.
 - Pause when offline, and on battery power if the user chooses that. Electron cannot see battery saver or a metered connection, so version 1 does not promise it.
 
@@ -608,7 +608,7 @@ These are goals to be measured in the test runs, not claims to publish.
 ### 15.1 Safety rules for testing
 
 - Tests use **made-up profiles only**, created by a script. Never real bookmarks.
-- A development build MUST refuse to read real browser folders. It reads only the folder given in `BOOKMARK_SAVER_TEST_ROOT`, and exits if that is missing. Only an installed build uses the real locations.
+- A development build MUST refuse to read real browser folders. It reads only the folder given in `BOOKMELEON_TEST_ROOT`, and exits if that is missing. Only an installed build uses the real locations.
 - Page tests use a local test server, not public websites.
 - Installing, start-with-Windows and registry changes are tested only on GitHub's test computers.
 
@@ -665,7 +665,7 @@ These are goals to be measured in the test runs, not claims to publish.
 - **Never build a public installer on the owner's PC.** It had malware on 30 December 2026. Installers are built, tested and hashed only on GitHub's computers. The owner's PC may hold source code and run a development build with made-up data.
 - Use the Resource OS workflow as the model: test, installer, then a release only for a version tag and only after every test passed. The release starts as a **draft**. The owner publishes it.
 - Test on `windows-latest`, `windows-2022` and `windows-11-arm` (the 64-bit app running under emulation).
-- Installer: NSIS, per user, choice of folder, `BookmarkSaver-Setup-<version>.exe`, and a silent `/S` mode for businesses.
+- Installer: NSIS, per user, choice of folder, `BookMeleon-Setup-<version>.exe`, and a silent `/S` mode for businesses.
 - Add GitHub's build record (attestation) and a `SHA256.txt` file.
 - **Not signed for now.** There is no budget for a certificate. Windows SmartScreen may warn about an unknown publisher. The download page MUST say this openly, show the SHA-256 and explain how to check it. Never tell people to turn off their antivirus.
 - **Free signing later:** SignPath Foundation signs open-source projects for free. It requires an approved open-source licence, an existing release and some public reputation **[checked]**, so it is realistic only after launch, and approval is not certain.
@@ -677,7 +677,7 @@ These are goals to be measured in the test runs, not claims to publish.
 ## 17. Suggested folders
 
 ```
-Bookmark Saver/
+BookMeleon/
   TECHNICAL-PROMPT.md   README.md   SECURITY.md   LICENSE   package.json
   build/                installer script, icon
   src/main/             window, tray, notifications, IPC
@@ -743,7 +743,7 @@ If the owner says nothing, use the default.
 
 | # | Question | Default |
 |---|---|---|
-| 1 | Product name | "Bookmark Saver" as working name. Check for existing names and trademarks before release. |
+| 1 | Product name | Decided: BookMeleon. A legal trademark check is still open before the public release. |
 | 2 | Pay the Chrome Web Store fee? | No spending now. Include the connector for manual loading. Ask again before release, because a store listing is much easier for users. |
 | 3 | Publish the connector in the free Edge store? | Yes, later, after separate approval. The owner must create the account. |
 | 4 | Open source (MIT) or closed? | Open source, like Resource OS. It builds trust and is needed for free signing. |

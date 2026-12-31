@@ -1,9 +1,9 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const P = require('../tools/profiles'), { roots, guard } = require('../src/engine/paths'), { detect, parseReg } = require('../src/engine/detect'), T = require('../src/engine/time'), { link, looseKey } = require('../src/engine/link'), chromium = require('../src/engine/readers/chromium'), firefox = require('../src/engine/readers/firefox');
-const made = (t) => { const r = P.root(), open = []; t.after(() => { open.forEach((d) => d.close()); fs.rmSync(r, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }); }); return { r, open, R: roots({ packaged: false, env: { BOOKMARK_SAVER_TEST_ROOT: r } }) }; };
+const made = (t) => { const r = P.root(), open = []; t.after(() => { open.forEach((d) => d.close()); fs.rmSync(r, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }); }); return { r, open, R: roots({ packaged: false, env: { BOOKMELEON_TEST_ROOT: r } }) }; };
 
 test('a development build refuses real folders', (t) => {
-  assert.throws(() => roots({ packaged: false, env: {} }), /made-up/); assert.throws(() => roots({ packaged: false, env: { BOOKMARK_SAVER_TEST_ROOT: process.cwd() } }), /made-up/);
+  assert.throws(() => roots({ packaged: false, env: {} }), /made-up/); assert.throws(() => roots({ packaged: false, env: { BOOKMELEON_TEST_ROOT: process.cwd() } }), /made-up/);
   const { r, R } = made(t); assert.throws(() => guard(R, process.env.LOCALAPPDATA || '/home')); assert.throws(() => guard(R, path.join(r, '..', 'other'))); assert.ok(guard(R, path.join(r, 'Local')));
   fs.symlinkSync(process.cwd(), path.join(r, 'Local', 'sneaky'), 'junction'); assert.throws(() => guard(R, path.join(r, 'Local', 'sneaky')));
 });

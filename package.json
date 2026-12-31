@@ -1,7 +1,7 @@
 {
-  "name": "bookmark-saver",
-  "productName": "Bookmark Saver",
-  "version": "0.6.0",
+  "name": "bookmeleon",
+  "productName": "BookMeleon",
+  "version": "0.7.0",
   "description": "All your browser bookmarks in one place, kept up to date, on your own PC",
   "author": "FTFX Tech Solutions (OPC) Private Limited",
   "license": "MIT",
@@ -27,7 +27,7 @@
     "electron-builder": "^26.18.0"
   },
   "build": {
-    "appId": "com.ftfxtechsolutions.bookmarksaver",
+    "appId": "com.ftfxtechsolutions.bookmeleon",
     "files": [
       "src/**/*",
       "build/icon.ico",
@@ -40,7 +40,7 @@
       },
       {
         "from": "build/bridge.exe",
-        "to": "bridge/bookmark-saver-bridge.exe"
+        "to": "bridge/bookmeleon-bridge.exe"
       }
     ],
     "win": {
@@ -51,7 +51,7 @@
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "Bookmark-Saver-Setup-${version}.${ext}",
+      "artifactName": "BookMeleon-Setup-${version}.${ext}",
       "deleteAppDataOnUninstall": false,
       "installerLanguages": [
         "en_US",

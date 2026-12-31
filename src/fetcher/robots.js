@@ -6,7 +6,7 @@ function fits(pattern, path) {
   return !end || at === path.length;
 }
 const same = (s) => { try { return encodeURI(decodeURI(s)); } catch { return s; } };
-function rules(text, me = 'bookmarksaver') {
+function rules(text, me = 'bookmeleon') {
   const groups = []; let g = null, open = false;
   for (const raw of String(text).slice(0, 512000).split(/\r\n|\r|\n/)) {
     const m = /^\s*([a-z-]+)\s*:\s*(.*?)\s*$/i.exec(raw.split('#')[0].slice(0, 2000)); if (!m) continue; const k = m[1].toLowerCase();

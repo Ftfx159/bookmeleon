@@ -3,7 +3,7 @@
 if (process.env.GITHUB_ACTIONS !== 'true') throw new Error('This test starts real browsers and changes the registry, so it runs only on GitHub.');
 const { spawn } = require('node:child_process'), fs = require('node:fs'), net = require('node:net'), path = require('node:path');
 const P = require('./profiles'), { roots } = require('../src/engine/paths'), { Service } = require('../src/engine/service'), native = require('../src/main/native'), bridge = require('./build-bridge')();
-const root = P.root('bs-real-'), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), left = [], fails = []; process.env.BOOKMARK_SAVER_TEST_ROOT = root;
+const root = P.root('bs-real-'), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), left = [], fails = []; process.env.BOOKMELEON_TEST_ROOT = root;
 const s = new Service({ dir: path.join(root, 'app'), pipeDir: root, roots: roots({ packaged: false }), ask: async () => ({ error: 'NETWORK' }), send: (e, d) => { if (e === 'joined') console.log(`joined by itself: ${d.names.join(' · ')}`); } }), call = (n, ...a) => s.call(n, a); // everything as in the finished app, no shortened waits
 const until = async (what, fn, sec) => { const t = Date.now(); for (;;) { const v = await fn(); if (v) { console.log(`ok   ${what} (${((Date.now() - t) / 1000).toFixed(1)} s)`); return v; } if (Date.now() - t > sec * 1000) throw new Error(`waited ${sec} s: ${what}`); await sleep(100); } };
 const start = (exe, args, pipes) => { const p = spawn(exe, args, { stdio: pipes ? ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] : 'ignore' }); left.push(p); p.on('error', (e) => console.log(e.message)); return p; };

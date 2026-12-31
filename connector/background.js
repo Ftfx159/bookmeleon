@@ -1,5 +1,5 @@
-// Sends the bookmark tree to the Bookmark Saver app on this PC. It only ever reads bookmarks.
-const HOST = 'com.ftfxtechsolutions.bookmarksaver', PART = 1000, AGAIN = 6 * 60; // minutes between full checks
+// Sends the bookmark tree to the BookMeleon app on this PC. It only ever reads bookmarks.
+const HOST = 'com.ftfxtechsolutions.bookmeleon', PART = 1000, AGAIN = 6 * 60; // minutes between full checks
 let port = null, soon = 0, run = 0, sending = false, dirty = false;
 
 function flat(tree) {

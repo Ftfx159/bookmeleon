@@ -1,6 +1,6 @@
 // Downloads one page, carefully: public addresses only, size and time limits, no cookies, no referrer.
 const http = require('node:http'), https = require('node:https'), dns = require('node:dns/promises'), net = require('node:net'), zlib = require('node:zlib');
-const AGENT = `BookmarkSaver/${require('../../package.json').version}`, MAX = 5 * 1048576, HOPS = 5, TIME = 20000;
+const AGENT = `BookMeleon/${require('../../package.json').version}`, MAX = 5 * 1048576, HOPS = 5, TIME = 20000;
 const bad4 = new net.BlockList(), public6 = new net.BlockList(), bad6 = new net.BlockList();
 for (const [a, n] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.88.99.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 4], ['240.0.0.0', 4]]) bad4.addSubnet(String(a), Number(n), 'ipv4');
 public6.addSubnet('2000::', 3, 'ipv6'); for (const [a, n] of [['2001::', 23], ['2001:db8::', 32], ['2002::', 16], ['3fff::', 20]]) bad6.addSubnet(String(a), Number(n), 'ipv6');

@@ -3,8 +3,8 @@ const path = require('node:path'), fs = require('node:fs');
 
 function roots({ packaged, env = process.env }) {
   if (packaged) return { local: env.LOCALAPPDATA, roaming: env.APPDATA, test: null };
-  const test = env.BOOKMARK_SAVER_TEST_ROOT;
-  if (!test) throw new Error('A development build reads only made-up profiles. Set BOOKMARK_SAVER_TEST_ROOT.');
+  const test = env.BOOKMELEON_TEST_ROOT;
+  if (!test) throw new Error('A development build reads only made-up profiles. Set BOOKMELEON_TEST_ROOT.');
   const full = fs.realpathSync(path.resolve(test));
   if (!fs.existsSync(path.join(full, 'made-up-profiles.txt'))) throw new Error('This is not a folder of made-up profiles.');
   return { local: path.join(full, 'Local'), roaming: path.join(full, 'Roaming'), test: full };

@@ -16,5 +16,5 @@ function looseKey(raw) {
   return u.hostname.replace(/^www\./, '') + (u.port ? ':' + u.port : '') + u.pathname.replace(/\/+$/, '') + u.search + u.hash;
 }
 /** Stands for a link where the link itself must not be written down */
-const hash = (key) => createHash('sha256').update('bookmark-saver:' + key).digest('hex').slice(0, 40);
+const hash = (key) => createHash('sha256').update('bookmeleon:' + key).digest('hex').slice(0, 40);
 module.exports = { link, looseKey, hash };

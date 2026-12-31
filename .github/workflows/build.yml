@@ -62,7 +62,7 @@ jobs:
         with: { subject-path: 'files/*.exe' }
       - env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ github.ref_name }}' }
         run: |
-          cd files; F="Bookmark-Saver-Setup-${TAG#v}.exe"; test -f "$F" || { echo "the tag does not match the version of the app"; exit 1; }
+          cd files; F="BookMeleon-Setup-${TAG#v}.exe"; test -f "$F" || { echo "the tag does not match the version of the app"; exit 1; }
           sha256sum "$F" | tee SHA256.txt
           printf 'For Windows 10 and 11. Download **%s** below and open it.\n\nNot signed yet, so Windows may say it does not know the publisher. SHA-256:\n\n`%s`\n' "$F" "$(cut -c1-64 SHA256.txt)" > ../notes.md
-          gh release create "$TAG" "$F" SHA256.txt --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "Bookmark Saver ${TAG#v}" --notes-file ../notes.md
+          gh release create "$TAG" "$F" SHA256.txt --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "BookMeleon ${TAG#v}" --notes-file ../notes.md

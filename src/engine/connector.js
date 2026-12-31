@@ -25,7 +25,7 @@ class Connector {
   /** @type {net.Server | null} */ server = null; open = new Set();
   constructor({ db, dir, ids = IDS, tell = (..._) => {} }) { this.db = db; this.dir = dir; this.ids = ids; this.tell = tell; }
   async start() {
-    this.pipe = `bookmark-saver-${crypto.randomBytes(16).toString('hex')}`; this.secret = crypto.randomBytes(32).toString('hex');
+    this.pipe = `bookmeleon-${crypto.randomBytes(16).toString('hex')}`; this.secret = crypto.randomBytes(32).toString('hex');
     this.server = net.createServer((s) => this.#session(s)); this.server.maxConnections = 50;
     await new Promise((yes, no) => { this.server.once('error', no).listen(`\\\\.\\pipe\\${this.pipe}`, () => yes(0)); });
     const f = path.join(this.dir, 'bridge.json'); fs.writeFileSync(f + '.tmp', JSON.stringify({ pipe: this.pipe, secret: this.secret })); fs.renameSync(f + '.tmp', f);

@@ -1,12 +1,12 @@
 # Installs the finished .exe, opens and attacks the app, then uninstalls it. Only on a throwaway PC.
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'This test installs software, so it runs only on GitHub.' }
-$ErrorActionPreference = 'Stop'; $name = 'Bookmark Saver'
+$ErrorActionPreference = 'Stop'; $name = 'BookMeleon'
 $setup = @(Get-ChildItem dist\*.exe)[0]; "Installer: $($setup.Name) $([Math]::Round($setup.Length / 1MB, 1)) MB"
 Start-Process $setup.FullName '/S' -Wait
 $u = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -like "$name*"
 if (-not $u) { throw 'It is not in the installed apps list.' }; "Installed: $($u.DisplayName) by $($u.Publisher)"
 $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "$name.exe" | Select-Object -First 1; $res = Join-Path (Split-Path $exe.FullName) 'resources'; $asar = Join-Path $res 'app.asar'; $data = "$env:APPDATA\$name"
-foreach ($f in 'bridge\bookmark-saver-bridge.exe', 'connector\manifest.json') { if (-not (Test-Path (Join-Path $res $f))) { throw "Missing: $f" } }
+foreach ($f in 'bridge\bookmeleon-bridge.exe', 'connector\manifest.json') { if (-not (Test-Path (Join-Path $res $f))) { throw "Missing: $f" } }
 function Close-App { Get-Process $name -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 2 }
 $p = Start-Process $exe.FullName -PassThru; Start-Sleep 10
 if ($p.HasExited) { throw 'The installed app closed by itself.' }; if (-not (Test-Path "$data\library.db")) { throw 'The installed app made no library.' }; 'The installed app opens, stays open and makes its library'
@@ -21,7 +21,7 @@ $was = [IO.File]::ReadAllBytes($asar); $bytes = [byte[]]$was.Clone(); $i = [Text
 $p = Start-Process $exe.FullName -PassThru; Start-Sleep 8; if (-not $p.HasExited) { throw 'A changed app still opens.' }; 'A changed app does not open'; Close-App; [IO.File]::WriteAllBytes($asar, $was)
 $p = Start-Process $exe.FullName -PassThru; Start-Sleep 8; if ($p.HasExited) { throw 'The restored app does not open.' }; 'Opens again once it is whole'; Close-App
 # As if every option was used: uninstalling must take all of it away, but keep the library.
-$left = @('HKCU:\Software\Classes\CLSID\{7B0F3E0B-5E0C-4C6B-9A53-1E7B5B0E6C41}') + ('Google\Chrome', 'Chromium', 'Microsoft\Edge', 'BraveSoftware\Brave-Browser', 'Vivaldi' | ForEach-Object { "HKCU:\Software\$_\NativeMessagingHosts\com.ftfxtechsolutions.bookmarksaver" })
+$left = @('HKCU:\Software\Classes\CLSID\{7B0F3E0B-5E0C-4C6B-9A53-1E7B5B0E6C41}') + ('Google\Chrome', 'Chromium', 'Microsoft\Edge', 'BraveSoftware\Brave-Browser', 'Vivaldi' | ForEach-Object { "HKCU:\Software\$_\NativeMessagingHosts\com.ftfxtechsolutions.bookmeleon" })
 foreach ($k in $left) { New-Item $k -Force | Out-Null }
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }; Set-ItemProperty $run $name "`"$($exe.FullName)`" --hidden"
 $cmd = $u.UninstallString -replace '^"([^"]+)".*$', '$1'; Start-Process $cmd '/currentuser /S' -Wait

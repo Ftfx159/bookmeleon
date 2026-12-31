@@ -1,7 +1,7 @@
 // Keeps two or more PCs the same through a folder the user chose (a cloud folder, a network folder, a USB stick).
 // Every PC writes only its own file and reads the others'. For each part of a bookmark, the latest change wins.
 const fs = require('node:fs'), fsp = require('node:fs/promises'), path = require('node:path'), os = require('node:os'), zlib = require('node:zlib'), crypto = require('node:crypto'), { promisify } = require('node:util'), { link, hash } = require('./link'), lib = require('./library'), notes = require('./notes');
-const NAME = /^bookmark-saver-([0-9a-f-]{36})\.sync$/, BIG = 64 * 1048576, BIGGER = 256 * 1048576, MOST = 200000, DAY = 86400000, gzip = promisify(zlib.gzip), gunzip = promisify(zlib.gunzip), rest = () => new Promise((r) => setImmediate(r));
+const NAME = /^bookmeleon-([0-9a-f-]{36})\.sync$/, BIG = 64 * 1048576, BIGGER = 256 * 1048576, MOST = 200000, DAY = 86400000, gzip = promisify(zlib.gzip), gunzip = promisify(zlib.gunzip), rest = () => new Promise((r) => setImmediate(r));
 // t name, d description, n notes, f favorite, g tags, c collections, r reminder, x in Trash
 const EMPTY = { t: '', d: '', n: '', f: 0, g: [], c: [], r: 0, x: 0 }, KEYS = Object.keys(EMPTY), same = (a, b) => (Array.isArray(a) ? a.length === b.length && a.every((v, i) => v === b[i]) : a === b);
 /** @type {Record<string, (v: any) => any>} */
@@ -15,7 +15,7 @@ function choose(k, [a, x], [b, y]) {
 }
 /** Whatever is in a file of another PC, only well-formed parts come through */
 async function read(raw, now) {
-  const o = JSON.parse(raw); if (o?.app !== 'bookmark-saver' || o.v !== 1 || !Array.isArray(o.items) || !Array.isArray(o.notes) || !Array.isArray(o.gone) || [o.items, o.notes, o.gone].some((l) => l.length > MOST)) throw new Error('not a sync file');
+  const o = JSON.parse(raw); if (o?.app !== 'bookmeleon' || o.v !== 1 || !Array.isArray(o.items) || !Array.isArray(o.notes) || !Array.isArray(o.gone) || [o.items, o.notes, o.gone].some((l) => l.length > MOST)) throw new Error('not a sync file');
   const when = (v) => (time(v) ? Math.min(v, now) : 0), items = [], marks = [], gone = [];
   let n = 0; for (const i of o.items) { if (++n % 1000 === 0) await rest(); const l = i && typeof i === 'object' ? link(typeof i.u === 'string' ? i.u : '') : null; if (!l) continue; const rec = {}; for (const k of KEYS) if (Array.isArray(i.p?.[k])) rec[k] = [CHECK[k](i.p[k][0]), when(i.p[k][1])]; items.push({ l, key: hash(l.key), title: text(i.t, 1000), description: text(i.d, 4000), added: time(i.a) && i.a > 0 ? Math.min(i.a, now) : null, rec }); }
   for (const n of o.notes) if (n && typeof n === 'object' && /^[0-9a-f-]{36}$/.test(n.i) && /^[0-9a-f]{40}$/.test(n.b) && typeof n.q === 'string' && notes.tidy(n.q) && [n.k, n.s].every((v) => Number.isSafeInteger(v) && v >= 0 && v < 1e7)) marks.push({ uid: n.i, book: n.b, quote: notes.tidy(n.q), block: n.k, start: n.s, comment: text(n.c, 5000) || null, made_at: when(n.m), changed_at: when(n.e) });
@@ -108,11 +108,11 @@ class Pair {
     const { db } = this, recs = new Map(db.all(`SELECT k, data, gone FROM pair`).map((r) => [r.k, r])), p = (k) => { const r = recs.get(k); return r?.data ? JSON.parse(r.data) : {}; };
     const items = []; for await (const part of this.#parts()) items.push(part.map((b) => JSON.stringify({ u: b.url, t: b.title, d: b.description, a: b.added, p: p('b:' + b.key) })).join());
     const marks = db.all('SELECT n.*, b.url_key FROM note n JOIN bookmark b ON b.id=n.bookmark_id ORDER BY n.id').map((n) => ({ i: n.uid, b: hash(n.url_key), q: n.quote, k: n.block, s: n.start, c: n.comment, m: n.made_at, e: n.changed_at })), gone = [...recs.values()].filter((r) => r.gone).map((r) => [r.k, r.gone]);
-    const all = `{"items":[${items.join()}],"notes":${JSON.stringify(marks)},"gone":${JSON.stringify(gone)}}`, sum = crypto.createHash('sha256').update(all).digest('hex'), file = path.join(dir, `bookmark-saver-${me}.sync`); if (sum === this.sum && fs.existsSync(file)) return; await rest();
-    const tmp = file + '.tmp'; await fsp.writeFile(tmp, await gzip(`{"app":"bookmark-saver","v":1,"name":${JSON.stringify(this.name)},"at":${this.now()},${all.slice(1)}`));
+    const all = `{"items":[${items.join()}],"notes":${JSON.stringify(marks)},"gone":${JSON.stringify(gone)}}`, sum = crypto.createHash('sha256').update(all).digest('hex'), file = path.join(dir, `bookmeleon-${me}.sync`); if (sum === this.sum && fs.existsSync(file)) return; await rest();
+    const tmp = file + '.tmp'; await fsp.writeFile(tmp, await gzip(`{"app":"bookmeleon","v":1,"name":${JSON.stringify(this.name)},"at":${this.now()},${all.slice(1)}`));
     for (let i = 0; ; i++) try { await fsp.rename(tmp, file); break; } catch (e) { if (i >= 5) { await fsp.rm(tmp, { force: true }); throw e; } await new Promise((r) => setTimeout(r, 200)); } this.sum = sum; // a cloud program may hold the file for a moment
   }
   /** Sync is switched off here: take this PC's own file out of the folder, and nothing else */
-  async leave() { const dir = this.dir(); await this.running; if (dir) await fsp.rm(path.join(dir, `bookmark-saver-${this.device()}.sync`), { force: true }).catch(() => {}); this.sum = ''; this.changes = -1; this.known.clear(); this.devices.clear(); this.last = 0; this.error = null; }
+  async leave() { const dir = this.dir(); await this.running; if (dir) await fsp.rm(path.join(dir, `bookmeleon-${this.device()}.sync`), { force: true }).catch(() => {}); this.sum = ''; this.changes = -1; this.known.clear(); this.devices.clear(); this.last = 0; this.error = null; }
 }
 module.exports = { Pair, choose, read, NAME };

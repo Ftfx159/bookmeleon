@@ -3,7 +3,7 @@ const test = require('node:test'), assert = require('node:assert/strict'), fs = 
 const P = require('../tools/profiles'), { roots } = require('../src/engine/paths'), { Service } = require('../src/engine/service'), { notice } = require('../tools/notice'), { all } = require('../src/main/words');
 const until = async (fn, what, ms = 8000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return; await new Promise((r) => setTimeout(r, 25)); } assert.fail('Waited too long: ' + what); };
 async function make(t, runner = {}) {
-  const root = P.root(), made = P.full(root), told = [], s = new Service({ dir: path.join(root, 'app'), pipeDir: root, roots: roots({ packaged: false, env: { BOOKMARK_SAVER_TEST_ROOT: root } }), ask: async () => ({ error: 'NETWORK' }), send: (...a) => told.push(a), runner: { settle: 50, retry: [20, 20, 20], ...runner } });
+  const root = P.root(), made = P.full(root), told = [], s = new Service({ dir: path.join(root, 'app'), pipeDir: root, roots: roots({ packaged: false, env: { BOOKMELEON_TEST_ROOT: root } }), ask: async () => ({ error: 'NETWORK' }), send: (...a) => told.push(a), runner: { settle: 50, retry: [20, 20, 20], ...runner } });
   await s.start(); t.after(async () => { await s.stop(); made.close(); fs.rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 }); });
   const call = (n, ...a) => s.call(n, a), chrome = path.join(root, 'Local', 'Google', 'Chrome', 'User Data'), find = async (p) => (await call('browsers')).find((b) => b.profile === p), titles = async () => (await call('list', { limit: 500 })).map((b) => b.title); return { root, s, told, call, chrome, find, titles };
 }

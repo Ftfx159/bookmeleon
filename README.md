@@ -1,4 +1,4 @@
-# Bookmark Saver
+# BookMeleon
 All your browser bookmarks in one place on your own PC, kept up to date. For Windows 10 and 11, in English (US), Japanese, Korean, German and French.
 
 - Finds the browsers on your PC and copies the bookmarks of the ones you choose, in real time, on a schedule or when you ask.
