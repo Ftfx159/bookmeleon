@@ -1,7 +1,7 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), net = require('node:net'), crypto = require('node:crypto'), { spawn } = require('node:child_process');
 const P = require('../tools/profiles'), { Db } = require('../src/engine/db'), { sync } = require('../src/engine/sync'), { Connector } = require('../src/engine/connector'), chromium = require('../src/engine/readers/chromium'), IDS = require('../src/engine/connector-ids.json');
 const dir = path.join(__dirname, '..', 'connector'), src = fs.readFileSync(path.join(dir, 'background.js'), 'utf8'), man = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
-const until = async (fn, what) => { const end = Date.now() + 8000; while (Date.now() < end) { if (fn()) return; await new Promise((r) => setTimeout(r, 20)); } assert.fail('Waited too long: ' + what); };
+const until = async (fn, what, ms = 8000) => { const end = Date.now() + ms; while (Date.now() < end) { if (fn()) return; await new Promise((r) => setTimeout(r, 20)); } assert.fail('Waited too long: ' + what); };
 const EXE = process.platform === 'win32' && require('../tools/build-bridge')(), n = (db, q) => Object.values(db.get(q))[0];
 
 test('F3 the connector cannot change bookmarks or see websites', () => {
@@ -22,7 +22,8 @@ const setup = async (t) => { const root = P.root(), db = new Db(':memory:'), tol
 
 test('B1 B5 connector, bridge and app together', { skip: !EXE }, async (t) => {
   const { root, db, c, told, open } = await setup(t), some = P.some(2500, 'c'); db.run(`INSERT INTO source(browser_key,browser_name,profile_key,profile_name,path,method,engine,enabled) VALUES ('chrome','Google Chrome','Default','Asha','x','file','chromium',1),('chrome','Google Chrome','Profile 1','Work','y','file','chromium',1)`); sync(db, 1, chromium.parse(P.chromeJson(some))); sync(db, 2, chromium.parse(P.chromeJson(P.some(30, 'w'))));
-  const store = {}, b = open(toTree(some), undefined, store); await until(() => told.some((x) => x[0] === 'synced'), 'first tree'); assert.deepEqual([n(db, 'SELECT count(*) FROM bookmark'), n(db, 'SELECT count(*) FROM placement'), n(db, 'SELECT count(*) FROM source'), n(db, 'SELECT count(*) FROM placement WHERE removed_at IS NOT NULL')], [2530, 2530, 2, 0]);
+  const store = {}, b = open(toTree(some), undefined, store); await until(() => told.some((x) => x[0] === 'synced'), 'first tree', 40000); // the first start of the bridge takes about 7 s on an ARM PC
+  assert.deepEqual([n(db, 'SELECT count(*) FROM bookmark'), n(db, 'SELECT count(*) FROM placement'), n(db, 'SELECT count(*) FROM source'), n(db, 'SELECT count(*) FROM placement WHERE removed_at IS NOT NULL')], [2530, 2530, 2, 0]);
   assert.deepEqual({ ...told.find((x) => x[0] === 'synced')[1], run: 0 }, { source: 1, run: 0, result: 'ok', added: 0, changed: 0, removed: 0 }); assert.equal(db.get('SELECT method m FROM source WHERE id=1').m, 'connector'); assert.equal(db.get('SELECT method m FROM source WHERE id=2').m, 'file');
   const at = Date.now(); b.tree[0].children.push({ id: '9999', url: 'https://new.example/', title: 'New ✓ हिन्दी', dateAdded: Date.now() }); b.changed(); await until(() => db.get("SELECT 1 FROM bookmark WHERE title_browser='New ✓ हिन्दी'"), 'new bookmark'); const ms = Date.now() - at; console.log(`a new bookmark arrived after ${ms} ms`); assert.ok(ms < 3000);
   // the app closes and opens again: the connector finds it by itself, as the same profile
