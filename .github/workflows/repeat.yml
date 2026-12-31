@@ -1,0 +1,20 @@
+name: Repeat on ARM
+on: { push: { branches: ['diag/**'] } }
+permissions: { contents: read }
+jobs:
+  repeat:
+    runs-on: windows-11-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - shell: pwsh
+        run: |
+          $bad = 0
+          foreach ($i in 1..10) { "RUN $i"; npm run e2e:flow; if ($LASTEXITCODE) { $bad++; Copy-Item out/flow "out/bad$i" -Recurse } }
+          "BAD $bad"; exit $bad
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with: { name: repeat, path: out, if-no-files-found: ignore, retention-days: 3 }
