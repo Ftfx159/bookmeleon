@@ -32,6 +32,8 @@ function guesses(url) {
 const parts = (s) => new Set(String(s || '').normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu) || []);
 /** Do two names mean the same page? Most of the words are the same. */
 function alike(a, b) { const x = parts(a), y = parts(b); if (!x.size || !y.size) return false; let n = 0; for (const w of x) if (y.has(w)) n++; return n / Math.max(x.size, y.size) >= 0.6 || (n >= 2 && n === Math.min(x.size, y.size)); }
+/** Clear answers about an icon. Anything else is trouble on the way, and is asked again later. */
+const CLEAR = ['TYPE', 'BIG', 'ROBOTS', 'PRIVATE', 'REDIRECTS'];
 class Web {
   constructor({ db, ask, set = (_) => null, tell = (..._) => {}, now = Date.now, gap = 10000, many = 4 }) { Object.assign(this, { db, ask, set, tell, now, gap, many }); this.busy = new Set(); this.last = new Map(); this.online = true; this.paused = false; this.okAt = 0; this.jobs = new Set(); this.stopped = false; this.urgent = new Set(); /** websites whose icon is still wanted, with the address the page gave */ this.icons = new Map(); }
   /** @type {any} */ db; ask; set; tell; now; gap; many; timer; linksAt = 0; iconsAt = 0;
@@ -68,8 +70,8 @@ class Web {
   /** The website's icon, only from the website itself */
   async icon(x) {
     const t = this.now(); this.icons.delete(x.host);
-    const root = new URL('/favicon.ico', x.url).href, same = (u) => { const h = new URL(u).host; return h === x.host || h.endsWith('.' + x.host.replace(/^www\./, '')); }; const r = await this.#ask({ kind: 'icon', url: x.icon && same(x.icon) ? x.icon : root }); if (!r.icon && x.icon && x.icon !== root && same(x.icon) && r.error !== 'NETWORK' && r.error !== 'TIMEOUT') return void this.icons.set(x.host, { ...x, icon: root });
-    if (r.error === 'NETWORK' || r.error === 'TIMEOUT') return; this.db.run('INSERT INTO pages.icon VALUES (?,?,?,?) ON CONFLICT(host) DO UPDATE SET type=COALESCE(excluded.type,type), data=COALESCE(excluded.data,data), checked_at=excluded.checked_at', x.host, r.icon?.type ?? null, r.icon ? Buffer.from(r.icon.data, 'base64') : null, t); if (r.icon) this.tell('words', { id: x.id });
+    const root = new URL('/favicon.ico', x.url).href, same = (u) => { const h = new URL(u).host; return h === x.host || h.endsWith('.' + x.host.replace(/^www\./, '')); }; const r = await this.#ask({ kind: 'icon', url: x.icon && same(x.icon) ? x.icon : root }); if (!r.icon && x.icon && x.icon !== root && same(x.icon) && (!r.error || CLEAR.includes(r.error))) return void this.icons.set(x.host, { ...x, icon: root });
+    if (r.error && !CLEAR.includes(r.error)) return; this.db.run('INSERT INTO pages.icon VALUES (?,?,?,?) ON CONFLICT(host) DO UPDATE SET type=COALESCE(excluded.type,type), data=COALESCE(excluded.data,data), checked_at=excluded.checked_at', x.host, r.icon?.type ?? null, r.icon ? Buffer.from(r.icon.data, 'base64') : null, t); if (r.icon) this.tell('words', { id: x.id });
   }
   async describe(x) { const r = await this.#ask({ kind: 'page', url: x.url }); this.#seen(r); this.#state(x.id, r); if (r.error) { this.db.run('UPDATE bookmark SET page_checked_at=? WHERE id=?', this.now(), x.id); return; } this.db.tx(() => { if (r.page) { this.#words(x.id, r.page); this.#copy(x.id, r.page); } else this.db.run('UPDATE bookmark SET page_checked_at=? WHERE id=?', this.now(), x.id); }); if (r.page) this.#want(x, r.page); }
   #seen(r) { if (r.status) this.okAt = this.now(); }
