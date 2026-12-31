@@ -73,12 +73,14 @@ class Web {
     const root = new URL('/favicon.ico', x.url).href, same = (u) => { const h = new URL(u).host; return h === x.host || h.endsWith('.' + x.host.replace(/^www\./, '')); }; const r = await this.#ask({ kind: 'icon', url: x.icon && same(x.icon) ? x.icon : root }); if (!r.icon && x.icon && x.icon !== root && same(x.icon) && (!r.error || CLEAR.includes(r.error))) return void this.icons.set(x.host, { ...x, icon: root });
     if (r.error && !CLEAR.includes(r.error)) return; this.db.run('INSERT INTO pages.icon VALUES (?,?,?,?) ON CONFLICT(host) DO UPDATE SET type=COALESCE(excluded.type,type), data=COALESCE(excluded.data,data), checked_at=excluded.checked_at', x.host, r.icon?.type ?? null, r.icon ? Buffer.from(r.icon.data, 'base64') : null, t); if (r.icon) this.tell('words', { id: x.id });
   }
-  async describe(x) { const r = await this.#ask({ kind: 'page', url: x.url }); this.#seen(r); this.#state(x.id, r); if (r.error) { this.db.run('UPDATE bookmark SET page_checked_at=? WHERE id=?', this.now(), x.id); return; } this.db.tx(() => { if (r.page) { this.#words(x.id, r.page); this.#copy(x.id, r.page); } else this.db.run('UPDATE bookmark SET page_checked_at=? WHERE id=?', this.now(), x.id); }); if (r.page) this.#want(x, r.page); }
+  async describe(x) { const r = await this.#ask({ kind: 'page', url: x.url }); this.#seen(r); if (this.#other(x)) return; this.#state(x.id, r); if (r.error) { this.db.run('UPDATE bookmark SET page_checked_at=? WHERE id=?', this.now(), x.id); return; } this.db.tx(() => { if (r.page) { this.#words(x.id, r.page); this.#copy(x.id, r.page); } else this.db.run('UPDATE bookmark SET page_checked_at=? WHERE id=?', this.now(), x.id); }); if (r.page) this.#want(x, r.page); }
   #seen(r) { if (r.status) this.okAt = this.now(); }
   async link(x) {
     const soft = ['soft', 'sale'].includes(this.db.get('SELECT link_why w FROM bookmark WHERE id=?', x.id)?.w); // only the page's own words can clear this one
-    const r = await this.#ask({ kind: soft ? 'page' : 'status', url: x.url }); this.#seen(r); this.#state(x.id, r); this.tell('link', { id: x.id });
+    const r = await this.#ask({ kind: soft ? 'page' : 'status', url: x.url }); this.#seen(r); if (this.#other(x)) return; this.#state(x.id, r); this.tell('link', { id: x.id });
   }
+  /** The bookmark got another address while the website was asked: this answer is not about it */
+  #other(x) { return this.db.get('SELECT url FROM bookmark WHERE id=?', x.id)?.url !== x.url; }
   /**
    * What the answer of a website says about a bookmark. Nothing is marked after a single failure:
    * a missing page is asked again after 2 minutes, a silent website after 30 minutes and 6 hours. "Gone for good" needs three failures over three days.
@@ -113,7 +115,7 @@ class Web {
   async watch(x) {
     const w = this.db.get('SELECT * FROM watch WHERE bookmark_id=?', x.id); if (!w) return; const feed = w.method === 'feed' && w.feed_url, fresh = w.state === 'learning' || w.state === 'recheck' || !w.content_text;
     const r = await this.#ask({ kind: feed ? 'feed' : 'page', url: feed ? w.feed_url : x.url, etag: fresh ? null : w.etag, modified: fresh ? null : w.last_modified }), still = this.db.get('SELECT * FROM watch WHERE bookmark_id=?', x.id);
-    if (!still || still.method !== w.method) return; // switched off or changed meanwhile
+    if (!still || still.method !== w.method || this.#other(x)) return; // switched off or changed meanwhile
     this.#seen(r); let change = null; this.db.tx(() => { change = this.#take(x, w, r); }); this.tell('watch', { id: x.id }); if (change) this.tell('change', change); if (r.page) this.#want(x, r.page);
   }
   #next(w) { return this.now() + Math.round(w.every_minutes * MIN * (0.95 + Math.random() * 0.1)); } // spread out, so not everything runs at once
