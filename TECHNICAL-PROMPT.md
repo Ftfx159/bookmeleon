@@ -154,7 +154,7 @@ UI window ◄── checked IPC ──► main process ──► engine process 
 2. **Known data folders.** A table in `browsers.json` lists the data folder of each known browser (4.2). This finds browsers with no registry entry, and says which engine each uses.
 3. **Pattern scan.** Look for unknown Chromium browsers under `%LOCALAPPDATA%` and `%APPDATA%`, at most three levels deep. A folder counts only if it has `Local State` **and** a profile folder containing `Preferences` **and** one of the bookmark files in 5.2. Skip folders named `EBWebView`, which belong to ordinary apps.
 
-Run detection at start, once a day, when the user opens the Browsers page, and when the connector reports from an unknown browser. A newly found browser is shown to the user. It is not synced until the user agrees.
+Run detection at start, every 10 minutes, after sleep, when the user opens the Browsers page, and when the connector reports from an unknown browser. A newly found browser is shown to the user. It is not synced until the user agrees. Choosing real time at the first start is that agreement for later browsers too (setting `sync.auto`, can be switched off); a browser that was switched off stays off.
 
 ### 4.2 Known browsers
 

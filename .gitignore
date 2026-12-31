@@ -2,3 +2,4 @@ node_modules/
 dist/
 out/
 *.exe
+build/license_*.txt

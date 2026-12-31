@@ -5,15 +5,21 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const print = (dir, files) => files.map((f) => { try { const s = fs.statSync(`${dir}/${f}`); return `${s.size}:${s.mtimeMs}`; } catch { return '-'; } }).join('|');
 
 class Runner {
-  /** @type {any} */ db; /** @type {any} */ roots; temp; tell; settle; retry; check; firefoxGap; timer; stopped = false; again = new Set();
-  constructor({ db, roots, temp, tell = (..._) => {}, settle = 1000, retry = [1000, 3000, 10000], check = 300000, firefoxGap = 60000 }) {
-    Object.assign(this, { db, roots, temp, tell, settle, retry, check, firefoxGap }); this.watching = new Map(); this.working = new Map(); this.last = new Map(); this.soon = new Map();
+  /** @type {any} */ db; /** @type {any} */ roots; temp; tell; settle; retry; check; firefoxGap; auto; timer; stopped = false; again = new Set();
+  constructor({ db, roots, temp, tell = (..._) => {}, settle = 1000, retry = [1000, 3000, 10000], check = 60000, firefoxGap = 60000, auto = () => false }) {
+    Object.assign(this, { db, roots, temp, tell, settle, retry, check, firefoxGap, auto }); this.watching = new Map(); this.working = new Map(); this.last = new Map(); this.soon = new Map();
   }
-  /** Look for browsers. New ones are listed but stay off until the user agrees. */
+  /** Look for browsers. New ones stay off, unless the user chose to have new browsers added automatically. */
   async find(extra) {
-    const list = await detect(this.roots, extra);
+    const list = await detect(this.roots, extra), auto = this.auto(), known = new Set(this.db.all('SELECT browser_key b, profile_key p FROM source').map((s) => JSON.stringify([s.b, s.p]))), fresh = [];
     this.db.tx(() => { for (const b of list) for (const p of b.profiles.length ? b.profiles : [{ key: '', name: null, path: null, state: 'manual' }]) this.db.run(`INSERT INTO source(browser_key,browser_name,profile_key,profile_name,path,exe,method,engine,status) VALUES (?,?,?,?,?,?,'file',?,?)
-      ON CONFLICT(browser_key,profile_key) DO UPDATE SET browser_name=excluded.browser_name, profile_name=excluded.profile_name, path=excluded.path, exe=COALESCE(excluded.exe,source.exe), status=CASE WHEN source.method='connector' OR source.status='held' THEN source.status ELSE excluded.status END`, b.key, b.name, p.key, p.name, p.path, b.exe || null, b.engine, p.state); });
+      ON CONFLICT(browser_key,profile_key) DO UPDATE SET browser_name=excluded.browser_name, profile_name=excluded.profile_name, path=excluded.path, exe=COALESCE(excluded.exe,source.exe), status=CASE WHEN source.method='connector' OR source.status IN ('held','error') THEN source.status ELSE excluded.status END`, b.key, b.name, p.key, p.name, p.path, b.exe || null, b.engine, p.state);
+      for (const b of list) if (b.profiles.length) {
+        this.db.run("DELETE FROM source WHERE browser_key=? AND profile_key='' AND NOT EXISTS (SELECT 1 FROM placement p WHERE p.source_id=source.id) AND NOT EXISTS (SELECT 1 FROM sync_run r WHERE r.source_id=source.id)", b.key); // it was installed but never opened, now it has a profile
+        for (const p of b.profiles) if (auto && !known.has(JSON.stringify([b.key, p.key]))) { const { id } = this.db.get('SELECT id FROM source WHERE browser_key=? AND profile_key=?', b.key, p.key); this.db.run('UPDATE source SET enabled=1 WHERE id=?', id); fresh.push({ id, name: p.name ? `${b.name}, ${p.name}` : b.name }); }
+      }
+    });
+    if (fresh.length) { this.refresh(); this.tell('joined', { names: fresh.map((f) => f.name) }); for (const f of fresh) this.run(f.id).catch(() => {}); }
     return list;
   }
   /** One sync of one browser profile. Two never run at the same time. */
@@ -35,6 +41,7 @@ class Runner {
         const out = sync(this.db, id, got.items, { trigger, force }); this.tell('synced', { source: id, ...out }); return out;
       } catch (e) { error = e; }
     }
+    this.last.delete(id); // the next round tries again, even if the file stays the same
     this.db.run('UPDATE source SET last_error=? WHERE id=?', String(error.code || error.name), id); return this.#status(s, 'error');
   }
   #status(s, status) { if (s.status !== status) { this.db.run('UPDATE source SET status=? WHERE id=?', status, s.id); this.tell('status', { source: s.id, status }); } return { result: status }; }
@@ -45,10 +52,13 @@ class Runner {
     this.soon.set(id, setTimeout(() => { this.soon.delete(id); if (this.stopped) return; const now = print(s.path, files); if (now === this.last.get(id)?.print) return; if (now !== seen && !gap) this.later(id); else this.run(id).catch(() => {}); }, Math.max(this.settle, gap)));
   }
   start() {
-    this.stopped = false; this.refresh(); const tick = () => { for (const s of this.db.all('SELECT * FROM source WHERE enabled=1')) { if (s.schedule === 'realtime') this.look(s); else if (due(s.schedule, s.last_ok_at)) this.run(s.id).catch(() => {}); } };
-    this.timer = setInterval(tick, Math.min(this.check, 60000)); tick();
+    this.stopped = false; this.timer = setInterval(() => this.tick(), this.check); this.tick();
   }
-  look(s) { const r = READERS[s.engine]; if (r && s.path && s.method === 'file' && print(s.path, r.files) !== this.last.get(s.id)?.print && !this.soon.has(s.id) && (!this.last.has(s.id) || Date.now() - this.last.get(s.id).at >= Math.min(this.check, 300000))) this.run(s.id).catch(() => {}); }
+  /** Every minute and after sleep: watch again what got lost, and compare the files in case Windows did not report a change */
+  tick() {
+    if (this.stopped) return; this.refresh(); for (const s of this.db.all('SELECT * FROM source WHERE enabled=1')) { if (s.schedule === 'realtime') this.look(s); else if (due(s.schedule, s.last_ok_at)) this.run(s.id).catch(() => {}); }
+  }
+  look(s) { const r = READERS[s.engine]; if (r && s.path && s.method === 'file' && print(s.path, r.files) !== this.last.get(s.id)?.print && !this.soon.has(s.id) && (!this.last.has(s.id) || Date.now() - this.last.get(s.id).at >= (s.engine === 'firefox' ? this.firefoxGap : this.check) - 1000)) this.run(s.id).catch(() => {}); }
   /** Watch exactly the profiles that are on and in real time. Switched-off browsers are not touched. */
   refresh() {
     const want = new Map(this.db.all(`SELECT * FROM source WHERE enabled=1 AND schedule='realtime' AND method='file' AND path IS NOT NULL`).map((s) => [s.id, s]));

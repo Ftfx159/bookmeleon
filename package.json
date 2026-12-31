@@ -1,7 +1,7 @@
 {
   "name": "bookmark-saver",
   "productName": "Bookmark Saver",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "All your browser bookmarks in one place, kept up to date, on your own PC",
   "author": "FTFX Tech Solutions (OPC) Private Limited",
   "license": "MIT",
@@ -14,7 +14,7 @@
     "proof": "electron tools/proof.js",
     "e2e:flow": "electron tools/e2e.js flow",
     "e2e:look": "electron tools/e2e.js look",
-    "predist": "node tools/build-bridge.js",
+    "predist": "node tools/build-bridge.js && node tools/notice.js",
     "dist": "electron-builder --win nsis --publish never"
   },
   "dependencies": {
@@ -53,6 +53,13 @@
       "allowToChangeInstallationDirectory": true,
       "artifactName": "Bookmark-Saver-Setup-${version}.${ext}",
       "deleteAppDataOnUninstall": false,
+      "installerLanguages": [
+        "en_US",
+        "ja_JP",
+        "ko_KR",
+        "de_DE",
+        "fr_FR"
+      ],
       "include": "build/installer.nsh"
     },
     "electronFuses": {
