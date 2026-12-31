@@ -1,0 +1,15 @@
+name: Something does not work
+description: Tell us what went wrong
+labels: [bug]
+body:
+  - type: textarea
+    attributes: { label: "What happened?", description: "What did you do, and what did you expect? Please leave out private links and personal details." }
+    validations: { required: true }
+  - type: input
+    attributes: { label: App version, description: "In the app: Settings, About" }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Browser, description: "For example Chrome, Edge or Firefox" }
+  - type: dropdown
+    attributes: { label: Windows, options: [Windows 11, Windows 10, Windows 11 on ARM] }
+    validations: { required: true }

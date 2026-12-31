@@ -3,3 +3,4 @@ dist/
 out/
 *.exe
 build/license_*.txt
+TECHNICAL-PROMPT.md
