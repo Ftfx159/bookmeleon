@@ -58,7 +58,11 @@ class Runner {
   tick() {
     if (this.stopped) return; this.refresh(); for (const s of this.db.all('SELECT * FROM source WHERE enabled=1')) { if (s.schedule === 'realtime') this.look(s); else if (due(s.schedule, s.last_ok_at)) this.run(s.id).catch(() => {}); }
   }
-  look(s) { const r = READERS[s.engine]; if (r && s.path && s.method === 'file' && print(s.path, r.files) !== this.last.get(s.id)?.print && !this.soon.has(s.id) && (!this.last.has(s.id) || Date.now() - this.last.get(s.id).at >= (s.engine === 'firefox' ? this.firefoxGap : this.check) - 1000)) this.run(s.id).catch(() => {}); }
+  look(s) {
+    const r = READERS[s.engine], last = this.last.get(s.id); if (!r || !s.path || s.method !== 'file' || this.soon.has(s.id) || print(s.path, r.files) === last?.print) return;
+    if (last && Date.now() - last.at < (s.engine === 'firefox' ? this.firefoxGap : this.check) - 1000) this.later(s.id); // too early: come back as soon as it is allowed, not a whole round later
+    else this.run(s.id).catch(() => {});
+  }
   /** Watch exactly the profiles that are on and in real time. Switched-off browsers are not touched. */
   refresh() {
     const want = new Map(this.db.all(`SELECT * FROM source WHERE enabled=1 AND schedule='realtime' AND method='file' AND path IS NOT NULL`).map((s) => [s.id, s]));
